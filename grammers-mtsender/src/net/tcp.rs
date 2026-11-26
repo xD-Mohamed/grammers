@@ -31,7 +31,11 @@ impl NetStream {
     pub(crate) async fn connect(addr: &ServerAddr) -> Result<Self, std::io::Error> {
         info!("connecting...");
         match addr {
-            ServerAddr::Tcp { address } => Ok(NetStream::Tcp(TcpStream::connect(address).await?)),
+            ServerAddr::Tcp { address } => {
+                let stream = TcpStream::connect(address).await?;
+                let _ = stream.set_nodelay(true);
+                Ok(NetStream::Tcp(stream))
+            }
             #[cfg(feature = "proxy")]
             ServerAddr::Proxied { address, proxy } => {
                 Self::connect_proxy_stream(address, proxy).await
@@ -84,21 +88,17 @@ impl NetStream {
 
         match scheme {
             "socks5" => {
-                if username.is_empty() {
-                    Ok(NetStream::ProxySocks5(
-                        tokio_socks::tcp::Socks5Stream::connect(socks_addr, addr)
-                            .await
-                            .map_err(|err| io::Error::new(ErrorKind::ConnectionAborted, err))?,
-                    ))
+                let stream = if username.is_empty() {
+                    tokio_socks::tcp::Socks5Stream::connect(socks_addr, addr).await
                 } else {
-                    Ok(NetStream::ProxySocks5(
-                        tokio_socks::tcp::Socks5Stream::connect_with_password(
-                            socks_addr, addr, username, password,
-                        )
-                        .await
-                        .map_err(|err| io::Error::new(ErrorKind::ConnectionAborted, err))?,
-                    ))
+                    tokio_socks::tcp::Socks5Stream::connect_with_password(
+                        socks_addr, addr, username, password,
+                    )
+                    .await
                 }
+                .map_err(|err| io::Error::new(ErrorKind::ConnectionAborted, err))?;
+                let _ = stream.set_nodelay(true);
+                Ok(NetStream::ProxySocks5(stream))
             }
             scheme => Err(io::Error::new(
                 ErrorKind::ConnectionAborted,
