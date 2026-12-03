@@ -10,7 +10,7 @@
 
 use std::io::{self, Write};
 
-use grammers_tl_parser::tl::{Category, Definition, ParameterType};
+use grammers_tl_parser::tl::{Category, Definition, NormalParameterType, ParameterType};
 
 use crate::grouper;
 use crate::metadata::Metadata;
@@ -27,14 +27,14 @@ fn get_generic_param_list(def: &Definition, trait_bounds: &str) -> String {
     for param in def.params.iter() {
         match param.ty {
             ParameterType::Flags => {}
-            ParameterType::Normal { ref ty, .. } => {
+            ParameterType::Normal(NormalParameterType { ref ty, .. }) => {
                 if ty.generic_ref {
                     if result.is_empty() {
                         result.push('<');
                     } else {
                         result.push_str(", ");
                     }
-                    result.push_str(&ty.name);
+                    result.push_str(ty.name());
                     result.push_str(trait_bounds);
                 }
             }
@@ -103,8 +103,8 @@ fn write_struct<W: Write>(
             ParameterType::Flags => {
                 // Flags are computed on-the-fly, not stored
             }
-            ParameterType::Normal { ty, .. } => {
-                if config.impl_serde && ty.name.as_str() == "bytes" {
+            ParameterType::Normal(NormalParameterType { ty, .. }) => {
+                if config.impl_serde && ty.name() == "bytes" {
                     writeln!(file, "{}    #[serde(with = \"serde_bytes\")]", indent)?;
                 }
                 if metadata.is_boxed_field(def, param) {
@@ -215,10 +215,10 @@ fn write_serializable<W: Write>(
                 // Compute flags as a single expression
                 for p in def.params.iter() {
                     match &p.ty {
-                        ParameterType::Normal {
+                        ParameterType::Normal(NormalParameterType {
                             ty,
                             flag: Some(flag),
-                        } if flag.name == param.name => {
+                        }) if flag.name == param.name => {
                             // We make sure this `p` uses the flag we're currently
                             // parsing by comparing (`p`'s) `flag.name == param.name`.
 
@@ -228,7 +228,11 @@ fn write_serializable<W: Write>(
                                 file,
                                 " | if self.{}{} {{ {} }} else {{ 0 }}",
                                 rustifier::parameters::attr_name(p),
-                                if ty.name == "true" { "" } else { ".is_some()" },
+                                if ty.name() == "true" {
+                                    ""
+                                } else {
+                                    ".is_some()"
+                                },
                                 1 << flag.index
                             )?;
                         }
@@ -238,11 +242,11 @@ fn write_serializable<W: Write>(
 
                 writeln!(file, ").serialize(buf);")?;
             }
-            ParameterType::Normal { ty, flag } => {
+            ParameterType::Normal(NormalParameterType { ty, flag }) => {
                 // The `true` bare type is a bit special: it's empty so there
                 // is not need to serialize it, but it's used enough to deserve
                 // a special case and ignore it.
-                if ty.name != "true" {
+                if ty.name() != "true" {
                     if flag.is_some() {
                         writeln!(
                             file,
@@ -314,8 +318,8 @@ fn write_deserializable<W: Write>(
                     rustifier::parameters::attr_name(param)
                 )?;
             }
-            ParameterType::Normal { ty, flag } => {
-                if ty.name == "true" {
+            ParameterType::Normal(NormalParameterType { ty, flag }) => {
+                if ty.name() == "true" {
                     let flag = flag
                         .as_ref()
                         .expect("the `true` type must always be used in a flag");
@@ -337,7 +341,7 @@ fn write_deserializable<W: Write>(
                         write!(file, "Box::new(")?;
                     }
                     if ty.generic_ref {
-                        write!(file, "{}::deserialize(buf)?", ty.name)?;
+                        write!(file, "{}::deserialize(buf)?", ty.name())?;
                     } else {
                         write!(
                             file,
@@ -494,7 +498,7 @@ fn write_definition<W: Write>(
     if def.category == Category::Types
         || config.deserializable_functions
         // special-case needed for update handling
-        || def.name == "sendMessage"
+        || def.name() == "sendMessage"
     {
         write_deserializable(file, indent, def, metadata)?;
     }

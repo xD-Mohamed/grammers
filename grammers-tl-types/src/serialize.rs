@@ -8,6 +8,33 @@
 
 //! Traits involving the serialization of the generated objects.
 
+struct SliceSink<F> {
+    emit: F,
+    bytes: [u8; 1024],
+    used: usize,
+}
+
+impl<F: FnMut(&[u8])> SliceSink<F> {
+    fn flush(&mut self) {
+        if self.used != 0 {
+            (self.emit)(&self.bytes[..self.used]);
+            self.used = 0;
+        }
+    }
+}
+
+impl<F: FnMut(&[u8])> Extend<u8> for SliceSink<F> {
+    fn extend<I: IntoIterator<Item = u8>>(&mut self, iter: I) {
+        for byte in iter {
+            self.bytes[self.used] = byte;
+            self.used += 1;
+            if self.used == self.bytes.len() {
+                self.flush();
+            }
+        }
+    }
+}
+
 /// This trait allows for concrete instances to be serialized into
 /// binary data as specified by the [Binary Data Serialization].
 ///
@@ -15,6 +42,27 @@
 pub trait Serializable {
     /// Serializes the instance into the given buffer.
     fn serialize(&self, buf: &mut impl Extend<u8>);
+
+    /// Streams the wire representation to a byte-slice callback with bounded
+    /// scratch space. Chunk boundaries are independent of TL fields.
+    ///
+    /// ```
+    /// use grammers_tl_types::Serializable;
+    ///
+    /// let data = vec![7u8; 5000];
+    /// let mut bytes = Vec::new();
+    /// data.serialize_to(|chunk| bytes.extend_from_slice(chunk));
+    /// assert_eq!(bytes, data.to_bytes());
+    /// ```
+    fn serialize_to(&self, emit: impl FnMut(&[u8])) {
+        let mut sink = SliceSink {
+            emit,
+            bytes: [0; 1024],
+            used: 0,
+        };
+        self.serialize(&mut sink);
+        sink.flush();
+    }
 
     /// Convenience function to serialize the object into a new buffer
     /// and return its bytes. It is more efficient to reuse a existing

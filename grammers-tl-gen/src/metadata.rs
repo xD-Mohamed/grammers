@@ -8,7 +8,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use grammers_tl_parser::tl::{Category, Definition, Parameter, ParameterType, Type};
+use grammers_tl_parser::tl::{
+    Category, Definition, NormalParameterType, Parameter, ParameterType, Type,
+};
 
 /// Definitions boxed although they do not recurse, by full name (`namespace.name`).
 ///
@@ -27,11 +29,14 @@ use grammers_tl_parser::tl::{Category, Definition, Parameter, ParameterType, Typ
 /// A collectible emoji status and a collectible peer colour are rare, and inline they
 /// made every `user` and `channel` a third larger: each has one of the first and two of
 /// the second. The ordinary status and colour stay inline and allocate nothing.
-const BOXED_FOR_SIZE: [&str; 34] = [
+/// The layer 234 on-chain gift peer would grow every wallet transaction even when
+/// it carries another peer. Box this new variant to preserve the existing layout.
+const BOXED_FOR_SIZE: [&str; 35] = [
     "message",
     "messageService",
     "ephemeralMessage",
     "wallet.card",
+    "walletTransactionPeerOnchainGift",
     "webPage",
     "game",
     "inputRichMessage",
@@ -89,8 +94,8 @@ const BOXED_FIELDS_FOR_SIZE: [(&str, &str); 7] = [
 pub(crate) struct Metadata<'a> {
     boxed_defs: HashSet<u32>,
     boxed_fields: HashSet<(u32, &'a str)>,
-    defs_with_type: HashMap<(&'a Vec<String>, &'a String), Vec<&'a Definition>>,
-    unused_flags: HashMap<(&'a Vec<String>, &'a String), Vec<&'a Parameter>>,
+    defs_with_type: HashMap<&'a str, Vec<&'a Definition>>,
+    unused_flags: HashMap<&'a str, Vec<&'a Parameter>>,
 }
 
 impl<'a> Metadata<'a> {
@@ -108,14 +113,14 @@ impl<'a> Metadata<'a> {
                 .filter(|pf| matches!(pf.ty, ParameterType::Flags))
                 .for_each(|pf| {
                     if !d.params.iter().any(|pn| match &pn.ty {
-                        ParameterType::Normal {
+                        ParameterType::Normal(NormalParameterType {
                             flag: Some(flag), ..
-                        } => flag.name == pf.name,
+                        }) => flag.name == pf.name,
                         _ => false,
                     }) {
                         metadata
                             .unused_flags
-                            .entry((&d.namespace, &d.name))
+                            .entry(d.full_name())
                             .or_default()
                             .push(pf)
                     }
@@ -130,7 +135,7 @@ impl<'a> Metadata<'a> {
         type_definitions.iter().for_each(|d| {
             metadata
                 .defs_with_type
-                .entry((&d.ty.namespace, &d.ty.name))
+                .entry(d.ty.full_name())
                 .or_default()
                 .push(d);
         });
@@ -142,7 +147,7 @@ impl<'a> Metadata<'a> {
         });
         type_definitions.iter().for_each(|d| {
             let full_name = d.full_name();
-            if BOXED_FOR_SIZE.contains(&full_name.as_str()) {
+            if BOXED_FOR_SIZE.contains(&full_name) {
                 metadata.boxed_defs.insert(d.id);
             }
             for (_, field) in BOXED_FIELDS_FOR_SIZE
@@ -157,7 +162,7 @@ impl<'a> Metadata<'a> {
                 // Only optional values: `None` then costs a pointer, and the accessors
                 // generated for fields shared by every variant never cover optional ones.
                 assert!(
-                    matches!(&param.ty, ParameterType::Normal { ty, flag: Some(_) } if ty.name != "true"),
+                    matches!(&param.ty, ParameterType::Normal(NormalParameterType { ty, flag: Some(_) }) if ty.name() != "true"),
                     "{full_name}.{field} must be an optional value to be boxed"
                 );
                 metadata.boxed_fields.insert((d.id, param.name.as_str()));
@@ -169,7 +174,7 @@ impl<'a> Metadata<'a> {
 
     pub fn is_unused_flag(&self, def: &Definition, flag: &Parameter) -> bool {
         self.unused_flags
-            .get(&(&def.namespace, &def.name))
+            .get(def.full_name())
             .map(|flags| flags.contains(&flag))
             .unwrap_or(false)
     }
@@ -188,26 +193,26 @@ impl<'a> Metadata<'a> {
     }
 
     pub fn defs_with_type(&self, ty: &'a Type) -> &Vec<&Definition> {
-        &self.defs_with_type[&(&ty.namespace, &ty.name)]
+        &self.defs_with_type[ty.full_name()]
     }
 }
 
 fn def_self_references(
     root: &Definition,
     check: &Definition,
-    defs_with_type: &HashMap<(&Vec<String>, &String), Vec<&Definition>>,
+    defs_with_type: &HashMap<&str, Vec<&Definition>>,
     visited: &mut HashSet<u32>,
 ) -> bool {
     visited.insert(check.id);
     for param in check.params.iter() {
         match &param.ty {
             ParameterType::Flags => {}
-            ParameterType::Normal { ty, .. } => {
-                if ty.namespace == root.ty.namespace && ty.name == root.ty.name {
+            ParameterType::Normal(NormalParameterType { ty, .. }) => {
+                if ty.full_name() == root.ty.full_name() {
                     return true;
                 }
 
-                if let Some(defs) = defs_with_type.get(&(&ty.namespace, &ty.name)) {
+                if let Some(defs) = defs_with_type.get(ty.full_name()) {
                     for def in defs {
                         if visited.contains(&def.id) {
                             continue;

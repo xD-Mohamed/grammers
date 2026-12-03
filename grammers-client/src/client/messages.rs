@@ -757,7 +757,7 @@ impl Client {
                 schedule_date: message.schedule_date,
                 schedule_repeat_period: None,
                 send_as: None,
-                noforwards: false,
+                noforwards: message.protect_content,
                 update_stickersets_order: false,
                 invert_media: message.invert_media,
                 quick_reply_shortcut: None,
@@ -783,7 +783,7 @@ impl Client {
                 schedule_date: message.schedule_date,
                 schedule_repeat_period: None,
                 send_as: None,
-                noforwards: false,
+                noforwards: message.protect_content,
                 update_stickersets_order: false,
                 invert_media: message.invert_media,
                 quick_reply_shortcut: None,
@@ -836,7 +836,7 @@ impl Client {
             .await
     }
 
-    /// Sends a album to the desired peer.
+    /// Sends an album to the desired peer.
     ///
     /// This method can also be used to send a bunch of media such as photos, videos, documents, polls, etc.
     ///
@@ -844,6 +844,9 @@ impl Client {
     /// [`Client::upload_file`] first.
     ///
     /// Refer to [`InputMedia`] to learn more formatting options, such as using markdown.
+    ///
+    /// An empty album or an empty media item returns an invalid-input error before
+    /// any upload. Successful results preserve the order and number of input items.
     ///
     /// See also: [`Message::respond_album`], [`Message::reply_album`].
     ///
@@ -862,7 +865,11 @@ impl Client {
         peer: C,
         mut medias: Vec<InputMedia>,
     ) -> Result<Vec<Option<Message>>, InvocationError> {
-        if medias.is_empty() || medias.iter().any(|media| media.media.is_none()) {
+        if medias.is_empty()
+            || medias
+                .iter()
+                .any(|media| matches!(media.media, None | Some(tl::enums::InputMedia::Empty)))
+        {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 "album must contain media in every item",
@@ -872,17 +879,17 @@ impl Client {
         let peer = peer.into();
         let random_ids = generate_random_ids(medias.len());
 
-        // Upload external files
+        // Move files that need uploading out of the album. Existing references stay in place.
         for media in medias.iter_mut() {
-            let raw_media = media.media.clone().unwrap();
-
-            if matches!(
-                raw_media,
-                tl::enums::InputMedia::UploadedPhoto(_)
-                    | tl::enums::InputMedia::PhotoExternal(_)
-                    | tl::enums::InputMedia::UploadedDocument(_)
-                    | tl::enums::InputMedia::DocumentExternal(_)
-            ) {
+            if let Some(raw_media) = media.media.take_if(|raw| {
+                matches!(
+                    raw,
+                    tl::enums::InputMedia::UploadedPhoto(_)
+                        | tl::enums::InputMedia::PhotoExternal(_)
+                        | tl::enums::InputMedia::UploadedDocument(_)
+                        | tl::enums::InputMedia::DocumentExternal(_)
+                )
+            }) {
                 let uploaded = self.upload_media(peer, raw_media).await?;
                 media.media = Some(
                     uploaded
@@ -1539,10 +1546,16 @@ mod response_mapping_tests {
                 let request =
                     tl::functions::messages::SendMultiMedia::from_bytes(&body[4..]).unwrap();
                 assert_eq!(request.multi_media.len(), 2);
-                for item in request.multi_media {
+                for (item, expected_id) in request.multi_media.into_iter().zip([9, 78]) {
                     let tl::enums::InputSingleMedia::Media(item) = item;
                     assert_eq!(item.message, "caption");
-                    assert!(matches!(item.media, tl::enums::InputMedia::Photo(_)));
+                    let tl::enums::InputMedia::Photo(photo) = item.media else {
+                        panic!("expected an uploaded photo reference");
+                    };
+                    let tl::enums::InputPhoto::Photo(id) = photo.id else {
+                        panic!("missing photo identity");
+                    };
+                    assert_eq!(id.id, expected_id);
                 }
                 return Ok(tl::enums::Updates::TooLong.to_bytes());
             }
@@ -1648,7 +1661,14 @@ mod response_mapping_tests {
         for mode in 0..5 {
             let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
             let client = media_client(mode, Arc::clone(&calls));
-            for invalid in [vec![], vec![InputMedia::new()]] {
+            for invalid in [
+                vec![],
+                vec![InputMedia::new()],
+                vec![
+                    InputMedia::new().photo_url("https://example.invalid/photo"),
+                    InputMedia::new().media(tl::enums::InputMedia::Empty),
+                ],
+            ] {
                 assert!(matches!(client.send_album(peer, invalid).await,
                     Err(InvocationError::Io(e)) if e.kind() == std::io::ErrorKind::InvalidInput));
             }
@@ -1656,13 +1676,25 @@ mod response_mapping_tests {
             let result = client
                 .send_album(
                     peer,
-                    (0..2)
-                        .map(|_| {
-                            InputMedia::new()
-                                .caption("caption")
-                                .photo_url("https://example.invalid/photo")
-                        })
-                        .collect(),
+                    vec![
+                        InputMedia::new()
+                            .caption("caption")
+                            .photo_url("https://example.invalid/photo"),
+                        InputMedia::new()
+                            .caption("caption")
+                            .media(tl::types::InputMediaPhoto {
+                                spoiler: false,
+                                live_photo: false,
+                                id: tl::types::InputPhoto {
+                                    id: 78,
+                                    access_hash: 9,
+                                    file_reference: vec![1, 2, 3],
+                                }
+                                .into(),
+                                ttl_seconds: None,
+                                video: None,
+                            }),
+                    ],
                 )
                 .await;
             if mode == 0 {
@@ -1672,7 +1704,6 @@ mod response_mapping_tests {
                 assert_eq!(
                     *calls.lock().unwrap(),
                     [
-                        tl::functions::messages::UploadMedia::CONSTRUCTOR_ID,
                         tl::functions::messages::UploadMedia::CONSTRUCTOR_ID,
                         tl::functions::messages::SendMultiMedia::CONSTRUCTOR_ID,
                     ]
@@ -1853,6 +1884,65 @@ mod response_mapping_tests {
                 .unwrap();
                 assert_eq!(mapped.len(), ids.len());
                 assert!(mapped.iter().all(Option::is_none));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn content_protection_reaches_text_media_and_short_sent_replies() {
+        use tl::{Deserializable, Identifiable, Serializable};
+
+        for protect in [false, true] {
+            for media in [false, true] {
+                let pool = SenderPool::new(Arc::new(MemorySession::default()), 1);
+                let mut client = Client::new(pool.handle);
+                drop(pool.runner);
+                Arc::get_mut(&mut client.0).unwrap().rpc_responder =
+                    Some(Arc::new(move |_, body| {
+                        let constructor = u32::from_le_bytes(body[..4].try_into().unwrap());
+                        let flag = if media {
+                            assert_eq!(
+                                constructor,
+                                tl::functions::messages::SendMedia::CONSTRUCTOR_ID
+                            );
+                            tl::functions::messages::SendMedia::from_bytes(&body[4..])
+                                .unwrap()
+                                .noforwards
+                        } else {
+                            assert_eq!(
+                                constructor,
+                                tl::functions::messages::SendMessage::CONSTRUCTOR_ID
+                            );
+                            tl::functions::messages::SendMessage::from_bytes(&body[4..])
+                                .unwrap()
+                                .noforwards
+                        };
+                        assert_eq!(flag, protect);
+                        Ok(tl::enums::Updates::from(tl::types::UpdateShortSentMessage {
+                            out: true,
+                            id: 42,
+                            pts: 1,
+                            pts_count: 1,
+                            date: 1,
+                            media: None,
+                            entities: None,
+                            ttl_period: None,
+                        })
+                        .to_bytes())
+                    }));
+                let mut input = InputMessage::from("fixture");
+                if protect {
+                    input = input.protect_content(true).with_options(Default::default());
+                }
+                if media {
+                    input = input.photo_url("https://example.invalid/photo");
+                }
+                let peer = PeerId::user(7).unwrap().to_ambient_ref();
+                let result = client.send_message(peer, input).await.unwrap();
+                let tl::enums::Message::Message(message) = result.raw else {
+                    panic!("expected reconstructed message");
+                };
+                assert_eq!(message.noforwards, protect);
             }
         }
     }

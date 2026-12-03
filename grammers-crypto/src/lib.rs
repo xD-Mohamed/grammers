@@ -27,6 +27,7 @@ pub use auth_key::AuthKey;
 pub use deque_buffer::DequeBuffer;
 pub use factorize::{factorize, try_factorize};
 pub use obfuscated::ObfuscatedCipher;
+pub use two_factor_auth::check_dh_prime;
 
 /// The error type for [`decrypt_data_v2`].
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +103,9 @@ fn calc_key(auth_key: &AuthKey, msg_key: &[u8; 16], side: Side) -> ([u8; 32], [u
     (aes_key, aes_iv)
 }
 
+/// Capacity of the random padding block returned by [`get_padding_data_v2`].
+pub const MAX_PADDING_LEN: usize = 32;
+
 /// Determines the padding length needed for a plaintext of a certain length,
 /// according to the following citation:
 ///
@@ -109,7 +113,7 @@ fn calc_key(auth_key: &AuthKey, msg_key: &[u8; 16], side: Side) -> ([u8; 32], [u
 /// > [...] the resulting message length be divisible by 16 bytes
 fn determine_padding_v2_length(len: usize) -> usize {
     // The smallest padding the specification allows: 12 to 27 bytes.
-    12 + (16 - (len + 12) % 16) % 16
+    12 + (16 - (len % 16 + 12) % 16) % 16
 }
 
 // Inner body of `encrypt_data_v2`, separated for testing purposes.
@@ -117,7 +121,17 @@ fn do_encrypt_data_v2(buffer: &mut DequeBuffer<u8>, auth_key: &AuthKey, random_p
     // "Note that MTProto 2.0 requires from 12 to 1024 bytes of padding"
     // "[...] the resulting message length be divisible by 16 bytes"
     let padding_len = determine_padding_v2_length(buffer.len());
-    buffer.extend(random_padding.iter().take(padding_len));
+    buffer.extend_back(&random_padding[..padding_len]);
+    let msg_key = encrypt_padded_data_v2(buffer.as_mut(), auth_key);
+    buffer.extend_front(&msg_key);
+    buffer.extend_front(&auth_key.key_id());
+}
+
+fn encrypt_padded_data_v2(buffer: &mut [u8], auth_key: &AuthKey) -> [u8; 16] {
+    assert!(
+        buffer.len().is_multiple_of(16),
+        "plaintext must be padded to an AES block"
+    );
 
     // Encryption is done by the client
     let side = Side::Client;
@@ -136,10 +150,8 @@ fn do_encrypt_data_v2(buffer: &mut DequeBuffer<u8>, auth_key: &AuthKey, random_p
     // Calculate the key
     let (key, iv) = calc_key(auth_key, &msg_key, side);
 
-    aes::ige_encrypt(&mut buffer[..], &key, &iv);
-
-    buffer.extend_front(&msg_key);
-    buffer.extend_front(&auth_key.key_id);
+    aes::ige_encrypt(buffer, &key, &iv);
+    msg_key
 }
 
 /// Bytes requested from the operating system's generator at a time for padding.
@@ -194,12 +206,63 @@ fn random_padding() -> [u8; 32] {
         })
 }
 
-/// This function implements the [MTProto 2.0 algorithm] for computing
-/// `aes_key` and `aes_iv` from `auth_key` and `msg_key` as specified
+/// Generates random padding and the number of its bytes to append before encrypting a slice.
+pub fn get_padding_data_v2(buffer_len: usize) -> ([u8; MAX_PADDING_LEN], usize) {
+    (random_padding(), determine_padding_v2_length(buffer_len))
+}
+
+/// Buffer accepted by [`encrypt_data_v2`].
+pub trait EncryptBuffer {
+    /// A message key for padded byte buffers, or `()` for an assembled packet.
+    type Output;
+
+    #[doc(hidden)]
+    fn encrypt(&mut self, key: &AuthKey) -> Self::Output;
+}
+
+impl EncryptBuffer for DequeBuffer<u8> {
+    type Output = ();
+
+    fn encrypt(&mut self, key: &AuthKey) {
+        do_encrypt_data_v2(self, key, &random_padding());
+    }
+}
+
+impl EncryptBuffer for [u8] {
+    type Output = [u8; 16];
+
+    fn encrypt(&mut self, key: &AuthKey) -> Self::Output {
+        encrypt_padded_data_v2(self, key)
+    }
+}
+
+impl EncryptBuffer for Vec<u8> {
+    type Output = [u8; 16];
+
+    fn encrypt(&mut self, key: &AuthKey) -> Self::Output {
+        self.as_mut_slice().encrypt(key)
+    }
+}
+
+impl<const N: usize> EncryptBuffer for [u8; N] {
+    type Output = [u8; 16];
+
+    fn encrypt(&mut self, key: &AuthKey) -> Self::Output {
+        self.as_mut_slice().encrypt(key)
+    }
+}
+
+/// Encrypts an outgoing MTProto 2.0 packet in place.
 ///
-/// [MTProto 2.0 algorithm]: https://core.telegram.org/mtproto/description#defining-aes-key-and-initialization-vector
-pub fn encrypt_data_v2(buffer: &mut DequeBuffer<u8>, auth_key: &AuthKey) {
-    do_encrypt_data_v2(buffer, auth_key, &random_padding())
+/// For slices, vectors or arrays, append the padding from [`get_padding_data_v2`]
+/// first. Prepend the returned message key and then [`AuthKey::key_id`] to the ciphertext.
+/// For a [`DequeBuffer`], this function adds the padding and both headers itself.
+///
+/// # Panics
+///
+/// Pre-padded inputs must have a length divisible by 16.
+pub fn encrypt_data_v2<B: EncryptBuffer + ?Sized>(buffer: &mut B, auth_key: &AuthKey) -> B::Output {
+    buffer.encrypt(auth_key)
 }
 
 /// This method is the inverse of `encrypt_data_v2`.
@@ -218,7 +281,7 @@ pub fn decrypt_data_v2<'b>(
 
     // TODO Check salt, session_id and sequence_number
     let key_id = &buffer[..8];
-    if auth_key.key_id != *key_id {
+    if auth_key.key_id() != *key_id {
         return Err(Error::AuthKeyMismatch);
     }
 
@@ -372,7 +435,7 @@ mod benchmarks {
                 100_000,
                 &mut [("decrypt_data_v2", &mut || {
                     work.copy_from_slice(&source);
-                    work[..8].copy_from_slice(&auth_key.key_id);
+                    work[..8].copy_from_slice(&auth_key.key_id());
                     black_box(decrypt_data_v2(&mut work, &auth_key).is_err());
                 })],
             );
@@ -512,6 +575,14 @@ mod tests {
             68, 183, 155, 94, 220, 42, 35, 134, 139, 61, 96, 115, 165, 144, 153, 44, 15, 41, 117,
             36, 61, 86, 62, 161, 128, 210, 24, 238, 117, 124, 154,
         ];
+
+        let mut padded = buffer[..].to_vec();
+        let (_, len) = get_padding_data_v2(padded.len());
+        padded.extend_from_slice(&random_padding[..len]);
+        let msg_key = encrypt_data_v2(&mut padded, &auth_key);
+        assert_eq!(auth_key.key_id(), expected[..8]);
+        assert_eq!(msg_key, expected[8..24]);
+        assert_eq!(padded, expected[24..]);
 
         do_encrypt_data_v2(&mut buffer, &auth_key, &random_padding);
         assert_eq!(&buffer[..], expected);

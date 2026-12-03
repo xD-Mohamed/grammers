@@ -211,6 +211,9 @@ pub trait Deserializable {
 
     /// Convenience function to deserialize an instance from a slice of bytes.
     ///
+    /// Concrete functions and types consume their body. Boxed enums also consume
+    /// the constructor ID that selects their variant.
+    ///
     /// # Examples
     ///
     /// ```
@@ -223,6 +226,35 @@ pub trait Deserializable {
         Self: std::marker::Sized,
     {
         Self::deserialize(&mut Cursor::from_slice(buf))
+    }
+
+    /// Reads and checks the constructor ID before deserializing a concrete body.
+    ///
+    /// ```
+    /// # #[cfg(feature = "tl-api")] {
+    /// use grammers_tl_types::{Deserializable, Identifiable, types::InputPeerChat};
+    /// use grammers_tl_types::deserialize::Error;
+    ///
+    /// let mut bytes = InputPeerChat::CONSTRUCTOR_ID.to_le_bytes().to_vec();
+    /// assert_eq!(InputPeerChat::from_boxed_bytes(&bytes).map(|p| p.chat_id),
+    ///            Err(Error::UnexpectedEof));
+    /// bytes.extend(42_i64.to_le_bytes());
+    /// assert_eq!(InputPeerChat::from_boxed_bytes(&bytes).unwrap().chat_id, 42);
+    /// bytes[..4].fill(0);
+    /// assert_eq!(InputPeerChat::from_boxed_bytes(&bytes).map(|p| p.chat_id),
+    ///            Err(Error::UnexpectedConstructor { id: 0 }));
+    /// # }
+    /// ```
+    fn from_boxed_bytes(buf: &[u8]) -> Result<Self>
+    where
+        Self: crate::Identifiable + Sized,
+    {
+        let mut cursor = Cursor::from_slice(buf);
+        let id = u32::deserialize(&mut cursor)?;
+        if id != Self::CONSTRUCTOR_ID {
+            return Err(Error::UnexpectedConstructor { id });
+        }
+        Self::deserialize(&mut cursor)
     }
 }
 

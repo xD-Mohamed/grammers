@@ -112,6 +112,20 @@ pub trait Transport {
     fn unpack(&mut self, buffer: &mut [u8]) -> Result<UnpackedOffset, Error>;
 }
 
+impl<T: Transport + ?Sized> Transport for Box<T> {
+    fn supports_mtproxy(&self) -> bool {
+        (**self).supports_mtproxy()
+    }
+
+    fn pack(&mut self, buffer: &mut DequeBuffer<u8>) {
+        (**self).pack(buffer)
+    }
+
+    fn unpack(&mut self, buffer: &mut [u8]) -> Result<UnpackedOffset, Error> {
+        (**self).unpack(buffer)
+    }
+}
+
 /// The trait used by the obfuscated transport to get the transport tags.
 pub trait Tagged {
     /// Gets the transport tag for use in the obfuscated transport and

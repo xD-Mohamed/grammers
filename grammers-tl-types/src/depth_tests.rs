@@ -522,6 +522,65 @@ fn boxed_media_leaves_keep_their_wire_format() {
     }
 }
 
+#[test]
+fn onchain_gift_peer_keeps_its_wire_format_and_owned_action() {
+    let mut bytes = Vec::new();
+    0x4af4_aff8u32.serialize(&mut bytes); // walletTransactionPeerOnchainGift
+    0xe50f_d20eu32.serialize(&mut bytes); // walletOnchainGiftActionOfferCreate
+    3u32.serialize(&mut bytes);
+    b"offer".as_slice().serialize(&mut bytes);
+    b"buyer".as_slice().serialize(&mut bytes);
+    30i64.serialize(&mut bytes);
+    32i64.serialize(&mut bytes);
+    2i64.serialize(&mut bytes);
+    100i32.serialize(&mut bytes);
+
+    round_trip::<enums::WalletTransactionPeer>(&bytes);
+    let peer = enums::WalletTransactionPeer::from_bytes(&bytes).unwrap();
+    let peer = types::WalletTransactionPeerOnchainGift::try_from(peer).unwrap();
+    let enums::WalletOnchainGiftAction::OfferCreate(offer) = &peer.action else {
+        panic!("expected an on-chain offer creation");
+    };
+    assert_eq!(offer.offer_address, "offer");
+    assert_eq!(offer.counterparty_address.as_deref(), Some("buyer"));
+    assert_eq!(offer.expires_at, Some(100));
+    let rebuilt: enums::WalletTransactionPeer = peer.into();
+    assert_eq!(rebuilt.to_bytes(), bytes);
+    for end in 0..bytes.len() {
+        assert_error::<enums::WalletTransactionPeer>(&bytes[..end], Error::UnexpectedEof);
+    }
+}
+
+#[test]
+fn channel_too_long_decodes_optional_last_message_independently_of_pts() {
+    for flags in 0..4u32 {
+        let mut bytes = Vec::new();
+        0x0f4e_4e5au32.serialize(&mut bytes); // updateChannelTooLong
+        flags.serialize(&mut bytes);
+        7i64.serialize(&mut bytes);
+        let pts = (flags & 1 != 0).then_some(50i32);
+        let last = (flags & 2 != 0).then_some((31i32, 99i32));
+        if let Some(pts) = pts {
+            pts.serialize(&mut bytes);
+        }
+        if let Some((id, date)) = last {
+            id.serialize(&mut bytes);
+            date.serialize(&mut bytes);
+        }
+        let enums::Update::ChannelTooLong(update) = enums::Update::from_bytes(&bytes).unwrap()
+        else {
+            panic!("expected a channel difference hint");
+        };
+        assert_eq!(update.pts, pts);
+        assert_eq!(update.last_msg_id, last.map(|(id, _)| id));
+        assert_eq!(update.last_msg_date, last.map(|(_, date)| date));
+        assert_eq!(enums::Update::ChannelTooLong(update).to_bytes(), bytes);
+        if last.is_some() {
+            assert_error::<enums::Update>(&bytes[..bytes.len() - 4], Error::UnexpectedEof);
+        }
+    }
+}
+
 // These values move through every step of the update path. Holding the largest variants
 // inline made a single update over 5 KiB, so a schema change undoing this must be noticed.
 // At layer 233 `Update` measured 1,264 B with `wallet.card` and `wallet.nftItem`'s `gift`
@@ -530,7 +589,7 @@ fn boxed_media_leaves_keep_their_wire_format() {
 #[test]
 fn update_types_stay_small_enough_to_move_around() {
     eprintln!(
-        "TL sizes: MessageReplyHeader={} Message={} MessageService={} Update={} Updates={} Media={} WebPage={} Game={}",
+        "TL sizes: MessageReplyHeader={} Message={} MessageService={} Update={} Updates={} Media={} WebPage={} Game={} WalletTransactionPeer={} UpdateSentWalletTransaction={}",
         size_of::<types::MessageReplyHeader>(),
         size_of::<types::Message>(),
         size_of::<types::MessageService>(),
@@ -539,6 +598,8 @@ fn update_types_stay_small_enough_to_move_around() {
         size_of::<enums::MessageMedia>(),
         size_of::<enums::WebPage>(),
         size_of::<enums::Game>(),
+        size_of::<enums::WalletTransactionPeer>(),
+        size_of::<types::UpdateSentWalletTransaction>(),
     );
     assert!(size_of::<enums::Message>() <= 32);
     assert!(size_of::<enums::EphemeralMessage>() <= 32);

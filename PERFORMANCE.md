@@ -1,6 +1,24 @@
 # Library efficiency and fork changes
 
-The latest measurements are of [smaller generated values](benchmarks/2026-11-10-values/README.md)
+## Layer 234 album preparation (2026-12-03)
+
+The album upload prepass now takes ownership of items that need uploading and
+leaves reusable file references in place. An optimized allocation-counting
+probe ran 10,000 passes over ten-item albums, each with five 64-byte external
+URLs and five 128-byte file references. The former clone-based prepass made
+100,000 allocations totaling 9,600,000 bytes. The ownership-transfer prepass
+made zero allocations in both repetitions. The count covers preparation only.
+Serialization, upload, RPC latency and total send time are outside the measurement.
+[Reproducible allocation probe](benchmarks/2026-12-03/album-preparation.rs)
+
+The layer adds a wallet peer that would increase the existing sent-wallet-update
+payload to 776 bytes on x86-64. Boxing the new leaf brings it to 760 bytes.
+`Update` remains 136 bytes and `Updates` remains 144 bytes. The new transport
+factory boxes the default Abridged transport once per connection.
+
+## Earlier measurements
+
+The [smaller generated values measurements](benchmarks/2026-11-10-values/README.md)
 (2026-11-11): against `4cc655d`, one busy bot connection completes **+18.20%**
 [+16.85, +20.16] more requests for **-15.48%** [-16.80, -14.48] CPU each, allocates
 **-52%** of the bytes per request, and holds **-5.15%** RSS and **-26.72%** live heap. The

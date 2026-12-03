@@ -69,6 +69,7 @@ impl FromStr for Parameter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tl::parameter_type::NormalParameterType;
     use crate::tl::{Flag, Type};
 
     #[test]
@@ -145,26 +146,26 @@ mod tests {
             Parameter::from_str("foo:!bar"),
             Ok(Parameter {
                 name: "foo".into(),
-                ty: ParameterType::Normal {
+                ty: ParameterType::Normal(NormalParameterType {
                     ty: Type {
-                        namespace: vec![],
-                        name: "bar".into(),
+                        full_name: "bar".into(),
+                        name_start_idx: 0,
                         bare: true,
                         generic_ref: true,
                         generic_arg: None,
                     },
                     flag: None,
-                }
+                })
             })
         );
         assert_eq!(
             Parameter::from_str("foo:bar.1?baz"),
             Ok(Parameter {
                 name: "foo".into(),
-                ty: ParameterType::Normal {
+                ty: ParameterType::Normal(NormalParameterType {
                     ty: Type {
-                        namespace: vec![],
-                        name: "baz".into(),
+                        full_name: "baz".into(),
+                        name_start_idx: 0,
                         bare: true,
                         generic_ref: false,
                         generic_arg: None,
@@ -173,33 +174,33 @@ mod tests {
                         name: "bar".into(),
                         index: 1,
                     }),
-                }
+                })
             })
         );
         assert_eq!(
             Parameter::from_str("foo:bar<baz>"),
             Ok(Parameter {
                 name: "foo".into(),
-                ty: ParameterType::Normal {
+                ty: ParameterType::Normal(NormalParameterType {
                     ty: Type {
-                        namespace: vec![],
-                        name: "bar".into(),
+                        full_name: "bar".into(),
+                        name_start_idx: 0,
                         bare: true,
                         generic_ref: false,
                         generic_arg: Some(Box::new("baz".parse().unwrap())),
                     },
                     flag: None,
-                }
+                })
             })
         );
         assert_eq!(
             Parameter::from_str("foo:bar.1?baz<qux>"),
             Ok(Parameter {
                 name: "foo".into(),
-                ty: ParameterType::Normal {
+                ty: ParameterType::Normal(NormalParameterType {
                     ty: Type {
-                        namespace: vec![],
-                        name: "baz".into(),
+                        full_name: "baz".into(),
+                        name_start_idx: 0,
                         bare: true,
                         generic_ref: false,
                         generic_arg: Some(Box::new("qux".parse().unwrap())),
@@ -208,7 +209,7 @@ mod tests {
                         name: "bar".into(),
                         index: 1,
                     }),
-                }
+                })
             })
         );
     }

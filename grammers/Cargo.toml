@@ -6,11 +6,7 @@ license = "MIT OR Apache-2.0"
 description = """
 A messaging application for Telegram.
 """
-homepage = "https://github.com/xD-Mohamed/grammers"
 repository = "https://github.com/xD-Mohamed/grammers"
 keywords = ["telegram", "tl"]
 categories = []
 edition = "2024"
-
-[dependencies]
-grammers-client = "0.10.0"

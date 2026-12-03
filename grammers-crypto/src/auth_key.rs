@@ -17,8 +17,8 @@ use crate::sha1;
 #[derive(Clone)]
 pub struct AuthKey {
     pub(crate) data: [u8; 256],
-    pub(crate) aux_hash: [u8; 8],
-    pub(crate) key_id: [u8; 8],
+    aux_hash: [u8; 8],
+    key_id: [u8; 8],
 }
 
 impl PartialEq for AuthKey {
@@ -53,6 +53,11 @@ impl AuthKey {
     /// be loaded back later.
     pub fn to_bytes(&self) -> [u8; 256] {
         self.data
+    }
+
+    /// Identifier prepended to packets encrypted with this key.
+    pub fn key_id(&self) -> [u8; 8] {
+        self.key_id
     }
 
     /// Calculates the new nonce hash based on the current attributes.

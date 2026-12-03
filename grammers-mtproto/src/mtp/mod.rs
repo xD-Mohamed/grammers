@@ -34,6 +34,7 @@ pub use plain::Plain;
 use crate::MsgId;
 
 /// Manual implementation of Telegram's `rpc_result`.
+#[derive(Debug)]
 pub struct RpcResult {
     /// Message identifier matching that of the outgoing RPC.
     pub msg_id: MsgId,
@@ -42,6 +43,7 @@ pub struct RpcResult {
 }
 
 /// Wrapper around Telegram's `rpc_error`.
+#[derive(Debug)]
 pub struct RpcResultError {
     /// Message identifier matching that of the outgoing RPC.
     pub msg_id: MsgId,
@@ -50,6 +52,7 @@ pub struct RpcResultError {
 }
 
 /// Pseudo-wrapper around Telegram's `bad_msg_notification` constructor.
+#[derive(Debug)]
 pub struct BadMessage {
     /// Message identifier of the outgoing message that caused this notification.
     pub msg_id: MsgId,
@@ -58,6 +61,7 @@ pub struct BadMessage {
 }
 
 /// [`DeserializeError`] with the corresponding [`MsgId`] that caused it.
+#[derive(Debug)]
 pub struct DeserializationFailure {
     /// Message identifier of the outgoing mesasge whose response failed to be deserialized.
     pub msg_id: MsgId,
@@ -66,6 +70,7 @@ pub struct DeserializationFailure {
 }
 
 /// Results from the deserialization of a response.
+#[derive(Debug)]
 pub enum Deserialization {
     /// Copy of an `rpc_result` that contained an `Updates` type.
     ///
@@ -122,6 +127,8 @@ impl BadMessage {
 /// The error type for the deserialization of server messages.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DeserializeError {
+    /// The packet could not be unpacked by the transport.
+    Transport(crate::transport::Error),
     /// Authenticated data violates an envelope or service-message invariant.
     InvalidEnvelope { reason: &'static str },
 
@@ -161,6 +168,7 @@ impl std::error::Error for DeserializeError {}
 impl fmt::Display for DeserializeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
+            Self::Transport(ref error) => error.fmt(f),
             Self::InvalidEnvelope { reason } => write!(f, "invalid MTProto envelope: {reason}"),
             Self::ResourceLimit { resource } => write!(f, "MTProto resource limit: {resource}"),
             Self::BadAuthKey { got, expected } => {

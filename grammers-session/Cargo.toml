@@ -1,12 +1,11 @@
 [package]
 name = "grammers-session"
-version = "0.10.0"
+version = "0.12.0"
 authors = ["Lonami Exo <totufals@hotmail.com>"]
 license = "MIT OR Apache-2.0"
 description = """
 Different session storages for Telegram data.
 """
-homepage = "https://github.com/xD-Mohamed/grammers"
 documentation = "https://xd-mohamed.github.io/grammers/api/grammers_session/"
 repository = "https://github.com/xD-Mohamed/grammers"
 keywords = ["telegram", "tl"]
@@ -22,10 +21,10 @@ session-import-files = ["session-import", "dep:libsql", "dep:tokio", "tokio/rt"]
 session-string = ["dep:base64", "dep:sha2"]
 
 [dependencies]
-grammers-tl-types = { path = "../grammers-tl-types", version = "0.10.0" }
+grammers-tl-types = { path = "../grammers-tl-types", version = "0.12.0" }
 
-libsql = { version = "0.9.30", default-features = false, features = ["core"], optional = true }
-tokio = { version = "1.52.3", default-features = false, features = ["sync"], optional = true }
+libsql = { version = "0.10.0", default-features = false, features = ["core"], optional = true }
+tokio = { version = "1.54.1", default-features = false, features = ["sync"], optional = true }
 tracing.workspace = true
 
 serde = { version = "1", features = ["derive"], optional = true }
@@ -36,8 +35,8 @@ sha1 = { version = "0.10", optional = true }
 sha2 = { version = "0.10", optional = true }
 
 [dev-dependencies]
-toml = "1.1.2"
-tokio = { version = "1.52.3", default-features = false, features = ["sync", "rt"] }
+toml = "1.2.1"
+tokio = { version = "1.54.1", default-features = false, features = ["sync", "rt"] }
 
 [[example]]
 name = "session_string_demo"

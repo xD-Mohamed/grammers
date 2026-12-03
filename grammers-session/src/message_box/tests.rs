@@ -75,7 +75,14 @@ fn channel_too_long(channel_id: i64, pts: Option<i32>) -> UpdatesLike {
     UpdatesLike::Updates(
         tl::types::UpdateShort {
             date: 0,
-            update: tl::types::UpdateChannelTooLong { channel_id, pts }.into(),
+            update: tl::types::UpdateChannelTooLong {
+                channel_id,
+                pts,
+                // Message metadata is independent of the channel position.
+                last_msg_id: Some(31),
+                last_msg_date: Some(99),
+            }
+            .into(),
         }
         .into(),
     )
@@ -473,6 +480,8 @@ fn malformed_socket_metadata_cannot_poison_recovery_state() {
                         tl::types::UpdateShort {
                             date: 1,
                             update: tl::types::UpdateChannelTooLong {
+                                last_msg_id: None,
+                                last_msg_date: None,
                                 channel_id: id,
                                 pts: Some(pts)
                             }
@@ -1261,6 +1270,7 @@ fn successful_difference_supersedes_held_updates_without_delivering_them_twice()
     // A partial page keeps recovery pending and everything held.
     boxes.apply_channel_difference(tl::enums::updates::ChannelDifference::Difference(
         tl::types::updates::ChannelDifference {
+            topics: None,
             r#final: false,
             pts: 12,
             timeout: None,
@@ -1274,6 +1284,7 @@ fn successful_difference_supersedes_held_updates_without_delivering_them_twice()
     assert_eq!(boxes.held_updates.len(), 4);
     boxes.apply_channel_difference(tl::enums::updates::ChannelDifference::Difference(
         tl::types::updates::ChannelDifference {
+            topics: None,
             r#final: true,
             pts: 15,
             timeout: None,
@@ -1356,6 +1367,8 @@ fn held_updates_are_bounded_across_channels_and_exclude_account_state() {
         .process_updates(UpdatesLike::Updates(
             tl::types::UpdateShort {
                 update: tl::types::UpdateChannelTooLong {
+                    last_msg_id: None,
+                    last_msg_date: None,
                     channel_id: 7,
                     pts: None,
                 }
@@ -1538,6 +1551,7 @@ fn test_process_socket_updates_flow_common_difference_ok() {
     let (delivered, _, _) = boxes
         .try_apply_difference(
             tl::types::updates::Difference {
+                topics: None,
                 new_messages: vec![],
                 new_encrypted_messages: vec![],
                 other_updates: vec![update(101)],
@@ -1619,6 +1633,7 @@ fn peerless_channel_message_preserves_non_pts_siblings_and_difference_progress()
     boxes
         .try_apply_difference(
             tl::types::updates::Difference {
+                topics: None,
                 new_messages: vec![],
                 new_encrypted_messages: vec![],
                 other_updates: vec![peerless],
@@ -2094,6 +2109,7 @@ fn test_common_and_channel_difference_do_not_duplicate_message() {
     );
     let (updates, _, _) = message_boxes.apply_difference(
         tl::enums::updates::Difference::Difference(tl::types::updates::Difference {
+            topics: Some(vec![tl::types::ForumTopicDeleted { id: 3 }.into()]),
             new_messages: vec![],
             new_encrypted_messages: vec![],
             other_updates: vec![tl::enums::Update::NewChannelMessage(
@@ -2118,6 +2134,7 @@ fn test_common_and_channel_difference_do_not_duplicate_message() {
 
     let (updates, _, _) = message_boxes.apply_channel_difference(
         tl::enums::updates::ChannelDifference::Difference(tl::types::updates::ChannelDifference {
+            topics: Some(vec![tl::types::ForumTopicDeleted { id: 3 }.into()]),
             r#final: true,
             pts: 23,
             timeout: None,
@@ -2191,6 +2208,7 @@ fn zero_counter_updates_preserve_siblings_on_socket_and_difference_paths() {
                 boxes.try_begin_get_diff(super::Key::Common);
                 boxes.try_apply_difference(
                     tl::types::updates::Difference {
+                        topics: None,
                         new_messages: vec![],
                         new_encrypted_messages: vec![],
                         other_updates,
@@ -2205,6 +2223,7 @@ fn zero_counter_updates_preserve_siblings_on_socket_and_difference_paths() {
                 boxes.try_begin_get_diff(super::Key::Channel(7));
                 boxes.try_apply_channel_difference(
                     tl::types::updates::ChannelDifference {
+                        topics: None,
                         r#final: true,
                         pts: 11,
                         timeout: None,
@@ -2296,6 +2315,7 @@ fn malformed_difference_elements_do_not_block_account_or_channel_progress() {
             boxes.try_begin_get_diff(super::Key::Channel(7));
             boxes.try_apply_channel_difference(
                 tl::types::updates::ChannelDifference {
+                    topics: None,
                     r#final: false,
                     pts: 11,
                     timeout: None,
@@ -2310,6 +2330,7 @@ fn malformed_difference_elements_do_not_block_account_or_channel_progress() {
             boxes.try_begin_get_diff(super::Key::Common);
             let difference = if path == 0 {
                 tl::types::updates::Difference {
+                    topics: None,
                     new_messages,
                     new_encrypted_messages: vec![],
                     other_updates,
@@ -2320,6 +2341,7 @@ fn malformed_difference_elements_do_not_block_account_or_channel_progress() {
                 .into()
             } else {
                 tl::types::updates::DifferenceSlice {
+                    topics: None,
                     new_messages,
                     new_encrypted_messages: vec![],
                     other_updates,
@@ -2477,6 +2499,7 @@ fn deferred_channel_keeps_backlog_and_does_not_steal_another_channels_response()
     let delivered = boxes
         .try_apply_channel_difference(
             tl::types::updates::ChannelDifference {
+                topics: None,
                 r#final: true,
                 pts: 12,
                 timeout: None,
@@ -2649,6 +2672,8 @@ fn a_rejected_channel_also_waits_when_telegram_says_it_is_too_long() {
     boxes.end_channel_difference(PrematureEndReason::TemporaryServerIssues);
     let too_long = UpdatesLike::Updates(tl::enums::Updates::UpdateShort(tl::types::UpdateShort {
         update: tl::types::UpdateChannelTooLong {
+            last_msg_id: None,
+            last_msg_date: None,
             channel_id: 7,
             pts: Some(20),
         }

@@ -2,6 +2,75 @@
 
 Canonical upstream: https://codeberg.org/Lonami/grammers
 
+## Codeberg mainline and Telegram layer 234 (2026-12-03)
+
+The integration starts at fork main `c7050656` and incorporates Codeberg's
+`master` through `11e13a98`. The earlier intake sections below describe
+historical decisions. The workspace now uses the upstream 0.12 library versions,
+TL parser 2.0 and updated dependency requirements. The fork's Cargo.lock pins
+the tested graph. [Canonical revision](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd)
+
+### Schema and compatibility
+
+All 2,635 named declarations from Telegram Desktop match in order, constructor
+ID, flags, fields and return type. The checked-in schema starts with the complete
+canonical grammers file. After that prefix it includes one additional RPC,
+`bots.setBotSettings#7cc0c0ca`, published identically by TDLib and Kurigram.
+The resulting API contains 1,757 constructor declarations and 879 RPCs. MTProto
+service methods are counted separately. The build rejects unparseable schema
+changes and handles the explicit built-in primitive declarations in Rust.
+[Telegram Desktop schema](https://github.com/telegramdesktop/tdesktop/blob/cfcbbde709c87f4043b2cd12c4a758b592bb801e/Telegram/SourceFiles/mtproto/scheme/api.tl)
+· [TDLib schema](https://github.com/tdlib/td/blob/5d2c992b045cbe2cb17116b64d7dad36cadce16e/td/generate/scheme/telegram_api.tl)
+· [Kurigram schema](https://github.com/KurimuzonAkuma/pyrogram/blob/1a8b807661d18f9e6cf13eee676fabfb810d9aa2/compiler/api/source/main_api.tl)
+
+Layer 234 adds optional topic data to dialogs and differences, and optional
+last-message metadata to channel gap notifications. The new wallet gift peer is
+boxed at its leaf. On x86-64, `Update` stays at 136 bytes, `Updates` at 144
+and `UpdateSentWalletTransaction` at 760. Existing size limits still apply.
+Raw callers constructing changed structs by literal must supply the new fields.
+
+The new public sans-I/O connection state and the Tokio sender share transport
+packet decoding. Pools support a custom framing factory on direct, HTTP and
+SOCKS connections. MTProxy derives its framing from the proxy secret. The
+default factory selects Abridged and allocates one boxed transport per connection.
+The fork retains its small initial buffers, per-request cancellation tracking,
+retry rules, typed DH validation errors and the `Extend<u8>` serialization
+trait used by existing implementations. For upstream code using a byte-slice
+callback, call `value.serialize_to(callback)`. It streams through the same
+serializer with bounded scratch space.
+See [the serialization comparison](benchmarks/2026-11-04-upstream/compatible-ideas.md).
+
+### Kurigram review
+
+The review covered the changes from Kurigram's layer 234 bump through
+`362d8535`. Typed text and media sends now support content protection, and the
+returned short-sent message carries the requested setting. Missing document
+metadata yields `None`. Album preparation transfers ownership of media into
+uploads and checks for missing items before issuing any upload.
+[Kurigram changes after the layer bump](https://github.com/KurimuzonAkuma/pyrogram/compare/1a8b807661d18f9e6cf13eee676fabfb810d9aa2...362d85356febd1bdbe4cb31b7ca27b357efc10fb)
+
+Kurigram's optional-vector correction, transfer cancellation work and inline
+result support already have counterparts here. Generated optional vectors
+distinguish absence from a present empty vector. Parallel downloads own their
+in-flight futures. Inline query answers accept the generated result variants.
+The Rust unpin API requires an explicit message ID. Kurigram's fix for an
+omitted Python argument therefore requires no Rust API change.
+
+### Verification
+
+On Windows x86-64 with Rust 1.100.1, a fresh locked release build passed 854
+workspace tests and doctests, with 49 ignored. All six isolated session/client
+feature suites passed. Workspace formatting, all-target/all-feature checking,
+strict Clippy and Rustdoc passed. The Windows all-feature Clippy run also
+passed on Rust 1.94.1. The Linux x86-64 target passed cross-compilation checks
+and strict Clippy. Runtime tests used Windows and local mock peers.
+
+The 51 Python tests passed. The site generator validated 64 client method
+pages and 889 raw API and MTProto method pages. All client methods have a
+reviewed mapping. For 121 raw methods the official page is unavailable or
+describes a different constructor, so account availability is marked unknown.
+The generated Rust bindings include these methods.
+
 ## Layer 233 (2026-11-10)
 
 The schema of upstream `8fb8135` is taken: `grammers-tl-types/tl/api.tl` is byte-identical

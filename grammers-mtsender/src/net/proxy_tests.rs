@@ -261,23 +261,27 @@ async fn http_setup_timeout_and_cancellation_close_the_proxy_socket() {
                 let mut byte = [0];
                 match socket.read(&mut byte).await {
                     Ok(0) => {}
-                    Err(error) if error.kind() == ErrorKind::ConnectionReset => {}
+                    // A peer closing with an incomplete response still in flight
+                    // can produce an abort (Winsock) or a reset instead of EOF.
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted
+                        ) => {}
                     result => panic!("cancelled setup did not close the socket: {result:?}"),
                 }
             };
             let client = async {
-                if cancel {
-                    tokio::select! {
-                        _ = NetStream::connect(&addr) => panic!("stalled setup completed"),
-                        _ = received => {},
-                    }
-                } else {
-                    assert!(
-                        timeout(Duration::from_millis(30), NetStream::connect(&addr))
-                            .await
-                            .is_err()
-                    );
-                    received.await.unwrap();
+                let setup = NetStream::connect(&addr);
+                tokio::pin!(setup);
+                tokio::select! {
+                    _ = &mut setup => panic!("stalled setup completed"),
+                    ready = received => ready.unwrap(),
+                }
+                if !cancel {
+                    // Start the timeout only after the proxy received CONNECT
+                    // and sent the partial response, including under CI load.
+                    assert!(timeout(Duration::from_millis(30), setup).await.is_err());
                 }
             };
             tokio::join!(client, server);

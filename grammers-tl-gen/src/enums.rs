@@ -124,7 +124,7 @@ fn write_common_field_impl<W: Write>(
             .iter()
             .filter(|p| match p.ty {
                 ParameterType::Flags => false,
-                ParameterType::Normal { .. } => {
+                ParameterType::Normal(_) => {
                     !rustifier::parameters::qual_name(p).contains("Option<")
                 }
             })

@@ -14,15 +14,17 @@ use std::time::{Duration, SystemTime};
 use std::{io, thread};
 
 use bytes::Bytes;
-use grammers_crypto::DequeBuffer;
+use grammers_mtproto::DequeBuffer;
 use grammers_mtproto::mtp::{
     self, BadMessage, Deserialization, DeserializationFailure, Mtp, RpcResult, RpcResultError,
 };
-use grammers_mtproto::transport::{self, Transport};
+#[cfg(test)]
+use grammers_mtproto::transport;
+use grammers_mtproto::transport::Transport;
 use grammers_mtproto::{MsgId, authentication};
 use grammers_session::updates::UpdatesLike;
 use grammers_tl_types::{self as tl, Deserializable, RemoteCall};
-use tl::{Cursor, Identifiable, Serializable};
+use tl::{Identifiable, Serializable};
 use tokio::io::AsyncRead;
 use tokio::io::AsyncReadExt;
 #[cfg(any(not(feature = "proxy"), test))]
@@ -35,16 +37,8 @@ use tracing::{debug, error, info, trace, warn};
 use crate::errors::{InvocationError, ReadError, RpcError};
 use crate::net::{NetStream, ServerAddr};
 
-/// The maximum data that we're willing to send or receive at once.
-///
-/// By having a fixed-size buffer, we can avoid unnecessary allocations
-/// and trivially prevent allocating more than this limit if we ever
-/// received invalid data.
-///
-/// Telegram will close the connection with roughly a megabyte of data,
-/// so to account for the transports' own overhead, we add a few extra
-/// kilobytes to the maximum data size.
-const MAXIMUM_DATA: usize = (1024 * 1024) + (8 * 1024);
+use grammers_mtproto::connection::{LEADING_BUFFER_SPACE, MAXIMUM_DATA, unpack_packet};
+
 /// Socket buffers of the usual size belong to the connection only while it has
 /// bytes of a packet in them. Between packets they are spares of the thread
 /// ([`spare`]), so a session waiting for its next request or reply holds none:
@@ -80,12 +74,6 @@ const READ_CHARGE_UNIT: usize = 2 * 1024;
 /// changed nothing.
 const MAX_RECYCLED_UPDATES: usize = 8;
 
-/// How much leading space should be reserved in a buffer to avoid moving memory.
-const LEADING_BUFFER_SPACE: usize = mtp::MAX_TRANSPORT_HEADER_LEN
-    + mtp::ENCRYPTED_PACKET_HEADER_LEN
-    + mtp::PLAIN_PACKET_HEADER_LEN
-    + mtp::MESSAGE_CONTAINER_HEADER_LEN;
-
 /// Every how often are pings sent?
 const PING_DELAY: Duration = Duration::from_secs(60);
 
@@ -119,45 +107,18 @@ pub(crate) fn generate_random_id() -> i64 {
     LAST_ID.fetch_add(1, Ordering::SeqCst)
 }
 
-fn deserialize_updates_like(update: &[u8]) -> tl::deserialize::Result<UpdatesLike> {
-    match tl::enums::Updates::from_bytes(update) {
-        Ok(u) => Ok(UpdatesLike::Updates(u)),
-        Err(e) => {
-            if let Ok(tl::enums::messages::AffectedMessages::Messages(u)) =
-                tl::enums::messages::AffectedMessages::from_bytes(update)
-            {
-                Ok(UpdatesLike::AffectedMessages(u))
-            } else if let Ok(tl::enums::messages::InvitedUsers::Users(u)) =
-                tl::enums::messages::InvitedUsers::from_bytes(update)
-            {
-                Ok(UpdatesLike::InvitedUsers(u))
-            } else if let Ok(tl::enums::messages::ChatInviteJoinResult::Ok(u)) =
-                tl::enums::messages::ChatInviteJoinResult::from_bytes(update)
-            {
-                Ok(UpdatesLike::ChatInviteJoinResult(u))
-            } else {
-                Err(e)
-            }
-        }
-    }
-}
-
 fn deserialize_request<T>(body: &[u8]) -> Option<T>
 where
     T: Identifiable + Deserializable,
 {
-    let buf = &mut Cursor::from_slice(body);
-    match u32::deserialize(buf) {
-        Ok(id) if id == T::CONSTRUCTOR_ID => T::deserialize(buf).ok(),
-        _ => None,
-    }
+    T::from_boxed_bytes(body).ok()
 }
 
 fn deserialize_own_update<'a>(
     update: &[u8],
     request: impl FnOnce() -> Option<&'a [u8]>,
 ) -> tl::deserialize::Result<UpdatesLike> {
-    Ok(match deserialize_updates_like(update)? {
+    Ok(match UpdatesLike::from_bytes(update)? {
         UpdatesLike::Updates(tl::enums::Updates::UpdateShortSentMessage(update)) => {
             // Short sent messages need their original text and peer; full updates do not.
             match request().and_then(deserialize_request::<tl::functions::messages::SendMessage>) {
@@ -202,7 +163,7 @@ fn deserialize_own_update<'a>(
 mod spare {
     use std::cell::RefCell;
 
-    use grammers_crypto::DequeBuffer;
+    use grammers_mtproto::DequeBuffer;
 
     use super::{INITIAL_WRITE_BUFFER_SIZE, LEADING_BUFFER_SPACE, SPARE_READ_BUFFER_SIZE};
 
@@ -752,26 +713,20 @@ impl<T: Transport, M: Mtp> Sender<T, M> {
         let mut updates = std::mem::take(&mut self.recycled_updates);
         let mut next_offset = 0;
         while next_offset != self.read_tail {
-            match self
-                .transport
-                .unpack(&mut self.read_buffer[next_offset..self.read_tail])
-            {
-                Ok(offset) => {
-                    debug!("deserializing valid transport packet...");
-                    let result = self
-                        .mtp
-                        .deserialize(&mut self.read_buffer[next_offset..][offset.data_range])?;
-
-                    self.process_mtp_buffer(result, &mut updates)?;
-                    if let Some((_, since, probing)) = &mut self.liveness {
-                        *since = Instant::now();
-                        *probing = false;
-                    }
-                    next_offset += offset.next_offset;
-                }
-                Err(transport::Error::MissingBytes) => break,
-                Err(err) => return Err(err.into()),
+            let Some((consumed, results)) = unpack_packet(
+                &mut self.transport,
+                &mut self.mtp,
+                &mut self.read_buffer[next_offset..self.read_tail],
+            )?
+            else {
+                break;
+            };
+            self.process_mtp_buffer(results, &mut updates)?;
+            if let Some((_, since, probing)) = &mut self.liveness {
+                *since = Instant::now();
+                *probing = false;
             }
+            next_offset += consumed;
         }
 
         let used = self.read_tail;
@@ -1045,7 +1000,7 @@ impl<T: Transport, M: Mtp> Sender<T, M> {
     }
 
     fn process_update(&mut self, updates: &mut Vec<UpdatesLike>, update: Vec<u8>) {
-        match deserialize_updates_like(&update) {
+        match UpdatesLike::from_bytes(&update) {
             Ok(u) => updates.push(u),
             Err(e) => {
                 // These are to be treated as a gap.
@@ -1456,7 +1411,7 @@ pub(crate) mod optimization_tests {
         mut request: impl FnMut() -> Option<&'a [u8]>,
     ) -> tl::deserialize::Result<UpdatesLike> {
         match (
-            deserialize_updates_like(&update),
+            UpdatesLike::from_bytes(&update),
             request().and_then(deserialize_request::<tl::functions::messages::SendMessage>),
         ) {
             (
@@ -2232,7 +2187,7 @@ pub(crate) mod optimization_tests {
         }
         body.extend(tl::types::MessageMediaEmpty::CONSTRUCTOR_ID.to_bytes());
         assert_eq!(
-            deserialize_updates_like(&body).err(),
+            UpdatesLike::from_bytes(&body).err(),
             Some(tl::deserialize::Error::DepthLimitExceeded)
         );
         let mut updates = Vec::new();

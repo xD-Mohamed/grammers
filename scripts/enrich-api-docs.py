@@ -36,6 +36,14 @@ CLIENT_OPERATIONS = {
     "get_me": ("chats.rs", ["users.getUsers"]),
     "join_chat": ("chats.rs", ["channels.joinChannel"]),
     "accept_invite_link": ("chats.rs", ["messages.importChatInvite"]),
+    "action": ("chats.rs", ["messages.setTyping"]),
+    "resolve_peer": ("chats.rs", ["users.getUsers", "messages.getChats", "channels.getChannels"]),
+    "get_permissions": ("chats.rs", ["messages.getFullChat", "channels.getParticipant"]),
+    "iter_participants": ("chats.rs", ["messages.getFullChat", "channels.getParticipants"]),
+    "iter_profile_photos": ("chats.rs", ["photos.getUserPhotos", "messages.search"]),
+    "kick_participant": ("chats.rs", ["messages.deleteChatUser", "channels.editBanned"]),
+    "set_admin_rights": ("chats.rs", ["messages.editChatAdmin", "channels.editAdmin"]),
+    "set_banned_rights": ("chats.rs", ["messages.deleteChatUser", "channels.editBanned"]),
     "is_authorized": ("auth.rs", ["updates.getState"]),
     "sign_out": ("auth.rs", ["auth.logOut"]),
     "bot_sign_in": ("auth.rs", ["auth.importBotAuthorization"]),
@@ -54,11 +62,13 @@ CLIENT_OPERATIONS = {
     "upload_file": ("files.rs", ["upload.saveFilePart", "upload.saveBigFilePart"]),
     "send_message": ("messages.rs", ["messages.sendMessage", "messages.sendMedia"]),
     "send_message_with_options": ("messages.rs", ["messages.sendMessage", "messages.sendMedia"]),
+    "upload_media": ("messages.rs", ["messages.uploadMedia"]),
     "send_album": ("messages.rs", ["messages.sendMultiMedia", "messages.uploadMedia"]),
     "edit_message": ("messages.rs", ["messages.editMessage"]),
     "delete_messages": ("messages.rs", ["messages.deleteMessages", "channels.deleteMessages"]),
     "forward_messages": ("messages.rs", ["messages.forwardMessages"]),
     "get_messages_by_id": ("messages.rs", ["messages.getMessages", "channels.getMessages"]),
+    "get_reply_to_message": ("messages.rs", ["messages.getMessages", "channels.getMessages"]),
     "get_pinned_message": ("messages.rs", ["messages.getMessages", "channels.getMessages"]),
     "pin_message": ("messages.rs", ["messages.updatePinnedMessage"]),
     "unpin_message": ("messages.rs", ["messages.updatePinnedMessage"]),
@@ -67,6 +77,30 @@ CLIENT_OPERATIONS = {
     "iter_messages": ("messages.rs", ["messages.getHistory"]),
     "search_messages": ("messages.rs", ["messages.search"]),
     "search_all_messages": ("messages.rs", ["messages.searchGlobal"]),
+    "stream_updates": ("updates.rs", ["updates.getState", "updates.getDifference", "updates.getChannelDifference"]),
+}
+
+OPERATION_NOTES = {
+    "action": "Creating the sender is local. Sending, repeating or cancelling an action uses messages.setTyping.",
+    "resolve_peer": "The user, basic-group and channel branches each fetch the corresponding peer type.",
+    "get_permissions": "Basic groups use messages.getFullChat. Looking up yourself there may first call users.getUsers. Channels use channels.getParticipant.",
+    "iter_participants": "Reading the iterator fetches basic-group or channel participants. Private conversations produce an empty iterator.",
+    "iter_profile_photos": "Users have a photo history. For groups and channels the iterator searches messages for chat-photo changes.",
+    "kick_participant": "Basic groups remove the user directly. Channels apply a temporary ban and then remove it. Private conversations require no request.",
+    "set_admin_rights": "Await the builder to apply rights. Basic groups use an administrator flag, while channels accept individual rights.",
+    "set_banned_rights": "Await the builder to apply rights. Channels accept restrictions. Basic groups support removal when viewing messages is forbidden.",
+    "get_reply_to_message": "The peer type selects the request. For replies, a failed reply lookup is retried using the referenced message ID.",
+    "stream_updates": "Construction checks that updates are enabled and optionally reads saved state. Polling delivers live updates and can fetch initial state or recover account or channel gaps.",
+}
+
+# Some public entry points construct an iterator or builder implemented elsewhere.
+HELPER_SOURCES = {
+    "action": ("grammers-client/src/peer/action.rs",),
+    "iter_profile_photos": ("messages.rs",),
+    "kick_participant": ("grammers-client/src/peer/chats.rs",),
+    "set_admin_rights": ("grammers-client/src/peer/chats.rs",),
+    "set_banned_rights": ("grammers-client/src/peer/chats.rs",),
+    "stream_updates": ("grammers-mtsender/src/updates_receiver.rs", "grammers-session/src/message_box/mod.rs"),
 }
 LOCAL_METHODS = {"new", "with_configuration", "builder", "disconnect", "stop", "stop_with_timeout",
                  "take_updates", "status", "events", "export_session_string", "export_session_secret", "parse_invite_link"}
@@ -78,16 +112,25 @@ GENERIC_METHODS = {"invoke", "invoke_in_dc"}
 # A changed file still generates complete documentation, but does not inherit a
 # stale permission claim. Re-review mappings before updating these digests.
 REVIEWED_SOURCES = {
-    "auth.rs": "1e852a88d890144569ce1fb4b7289276326d4012bc185c9a896438c28080822b",
-    "chats.rs": "8df215c9d9235fd9587e51a12e9f20601ff616b765b8caa667d357434f2c4196",
-    "messages.rs": "9e767216806d14c6d89b30c8fcdbe7eb83e2d0f52825fe5c826a8449d1fd151b",
-    "net.rs": "c76b228b49067da0327a86c12b3e7dfdc7d8f833b92f1ba554785a447e67949b",
-    "runtime.rs": "a3e26c96a5a381664f4548847479683009c581fc7542aed7908f34290f5d99e9",
+    "auth.rs": "b23383ec99d54fdbfda550bd5eed782c5f4ac9acb7b21df20a9a45cca9776f1f",
+    "chats.rs": "911ea7f70c682ba71c30440a558ed4f8687d2c81897c0ac580088dbbe7bd337f",
+    "messages.rs": "1614afe99fc1c0d7aef5a967db58eba1090bf3de6953b7c146f3249375b386ec",
+    "net.rs": "c21a036b2db75cd27b49216450529fc85f515df046a91e4e60b349d266bd0c79",
+    "runtime.rs": "d3caa861506d2452748b2ca23d77ae2540eafd477728e87d9c476926a9aaaaf8",
     "bots.rs": "f4a08646daa91467f4fa286a42436f308a51cce05476eed508fd4d3de925773d",
-    "files.rs": "010c5b445a164d97956aa3f3241128ab3eb32b2f9992e692a1a90f98095d244e",
+    "files.rs": "e462a9cbc37fa7f3c09f58eecfdecc0b5a1cc3fa36c4d8c0506c5ad03e7950f0",
     "dialogs.rs": "2915d0db98551102bd6f5820669ec5365c14a5112c8a6383204c7a2c84c9fc48",
-    "qr_login.rs": "747549309e13c3bae923add9269db185c672188b2d3ed732742132e453795c82",
+    "qr_login.rs": "b1b6b927206e5df425b1a55250169d452aba14bc6bc629f43921c095fac05b5e",
+    "updates.rs": "cc249b47108c365a2ef12635e2d619e0f196f1b58c6500ebf63319f4a4005f74",
+    "grammers-client/src/peer/action.rs": "7d90ddfa9f0410016c6ba307735ee38a36e8573ded4e765211c812c6433c1dd4",
+    "grammers-client/src/peer/chats.rs": "1d4373f15d12af1d67c5904920b273ea64fa4af3f8c937406e1339bd8380abd7",
+    "grammers-mtsender/src/updates_receiver.rs": "4c9e79006cf54dce5895c4c0d17945f1c126ee3e65222608e04a140eb290a130",
+    "grammers-session/src/message_box/mod.rs": "905f3882777df13b1ea7176956dacd06f2e069959e6e57605abab0d652c6ec81",
 }
+
+
+def source_path(filename: str) -> str:
+    return filename if "/" in filename else f"grammers-client/src/client/{filename}"
 
 
 def reviewed_source(name: str) -> str | None:
@@ -169,7 +212,8 @@ def availability_panel(method: dict, record: dict | None, level: int = 2) -> str
 
 def client_availability(name: str, schema: dict, cache: dict, destination: Path,
                         output: Path, stale_sources: set[str] | None = None) -> tuple[str, str]:
-    if reviewed_source(name) in (stale_sources or set()):
+    sources = (reviewed_source(name), *HELPER_SOURCES.get(name, ()))
+    if stale_sources and not stale_sources.isdisjoint(sources):
         label = "Source changed · account mapping needs review"
         detail = 'The implementation changed after its account mapping was reviewed. No earlier permission classification is carried forward.'
     elif name in GENERIC_METHODS:
@@ -183,7 +227,7 @@ def client_availability(name: str, schema: dict, cache: dict, destination: Path,
         detail = ('This starts or waits for the sender runtime. Starting a connection does not sign in an account; '
                   'subsequent RPC permissions depend on the request and authorization state.')
     elif name in CLIENT_OPERATIONS:
-        filename, operations = CLIENT_OPERATIONS[name]
+        _, operations = CLIENT_OPERATIONS[name]
         permissions = {effective_availability(schema[operation], cache.get(operation)) for operation in operations}
         if len(permissions) == 1 and "unknown" not in permissions:
             label = LABELS[next(iter(permissions))] + " · primary RPCs"
@@ -195,7 +239,12 @@ def client_availability(name: str, schema: dict, cache: dict, destination: Path,
             link = relative(output / "methods" / "raw" / f"{operation}.html", destination)
             value = effective_availability(schema[operation], cache.get(operation))
             detail += f'<li><a href="{link}">{escape(operation)}</a> — {escape(LABELS[value])}</li>'
-        detail += f'</ul><p>Mapping reviewed against <code>grammers-client/src/client/{escape(filename)}</code>.</p>'
+        paths = ", ".join(f'<code>{escape(source_path(source))}</code>' for source in sources)
+        detail += f'</ul><p>Mapping reviewed against {paths}.</p>'
+        if name in OPERATION_NOTES:
+            detail += f'<p>{escape(OPERATION_NOTES[name])}</p>'
+        if name == "stream_updates":
+            label = "Depends on update-stream state"
         if name == "bot_sign_in":
             label = "Bot authorization flow"
             detail = '<p>This helper authorizes a bot using its bot token; it does not require an already-authorized account.</p>' + detail
@@ -472,7 +521,7 @@ def enrich(output: Path, root: Path) -> dict:
     client = BeautifulSoup(client_path.read_text(encoding="utf-8"), "html.parser")
     methods = inherent_methods(client)
     stale_sources = {filename for filename, digest in REVIEWED_SOURCES.items()
-                     if hashlib.sha256((root / "grammers-client" / "src" / "client" / filename).read_text(encoding="utf-8").encode()).hexdigest() != digest}
+                     if hashlib.sha256((root / source_path(filename)).read_text(encoding="utf-8").encode()).hexdigest() != digest}
     entries = []
     client_counts = Counter()
     for index, (name, signature, documentation) in enumerate(methods):

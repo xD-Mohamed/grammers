@@ -95,7 +95,10 @@ impl From<transport::Error> for ReadError {
 
 impl From<mtp::DeserializeError> for ReadError {
     fn from(error: mtp::DeserializeError) -> Self {
-        Self::Deserialize(error)
+        match error {
+            mtp::DeserializeError::Transport(error) => Self::Transport(error),
+            error => Self::Deserialize(error),
+        }
     }
 }
 
@@ -387,7 +390,10 @@ impl From<ReadError> for InvocationError {
 
 impl From<mtp::DeserializeError> for InvocationError {
     fn from(error: mtp::DeserializeError) -> Self {
-        Self::Deserialize(error)
+        match error {
+            mtp::DeserializeError::Transport(error) => Self::Transport(error),
+            error => Self::Deserialize(error),
+        }
     }
 }
 

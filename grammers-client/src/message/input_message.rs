@@ -26,6 +26,7 @@ pub struct InputMessage {
     pub(crate) entities: Vec<tl::enums::MessageEntity>,
     pub(crate) invert_media: bool,
     pub(crate) link_preview: bool,
+    pub(crate) protect_content: bool,
     pub(crate) reply_markup: Option<tl::enums::ReplyMarkup>,
     pub(crate) reply_to: Option<i32>,
     pub(crate) schedule_date: Option<i32>,
@@ -155,6 +156,15 @@ impl InputMessage {
     /// This has no effect when sending media, which cannot contain a link preview.
     pub fn link_preview(mut self, link_preview: bool) -> Self {
         self.link_preview = link_preview;
+        self
+    }
+
+    /// Ask Telegram to prevent forwarding or saving this message's content.
+    ///
+    /// Telegram supports this option for bots sending text or media messages.
+    /// Defaults to `false`.
+    pub fn protect_content(mut self, protect: bool) -> Self {
+        self.protect_content = protect;
         self
     }
 

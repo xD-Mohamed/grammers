@@ -319,7 +319,7 @@ impl Encrypted {
         if len < 4 || !len.is_multiple_of(4) {
             return false;
         }
-        let limit = manual_tl::MessageContainer::MAXIMUM_SIZE - manual_tl::Message::SIZE_OVERHEAD;
+        let limit = crate::MAX_REQUEST_SIZE;
         // Ordinary requests fit even with the four-byte wrapper; only the last
         // word below the limit needs constructor-specific classification.
         len <= limit - 4
@@ -448,7 +448,7 @@ impl Encrypted {
         content_related: bool,
     ) -> MsgId {
         let msg_id = self.serialize_msg_header(buffer, body.len(), content_related);
-        buffer.extend(body);
+        buffer.extend_back(body);
         msg_id
     }
 
@@ -1857,8 +1857,8 @@ impl Mtp for Encrypted {
 
         // This request still fits in the container, so give it a message ID.
         let msg_id = self.serialize_msg_header(buffer, prefix.len() + body.len(), true);
-        buffer.extend(prefix);
-        buffer.extend(body);
+        buffer.extend_back(prefix);
+        buffer.extend_back(body);
         self.request_deferred_by_ack = false;
         Some(msg_id)
     }

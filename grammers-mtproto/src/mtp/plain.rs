@@ -63,7 +63,7 @@ impl Mtp for Plain {
         0i64.serialize(buffer); // message_id
 
         (request.len() as i32).serialize(buffer); // message_data_length
-        buffer.extend(request); // message_data
+        buffer.extend_back(request); // message_data
 
         Some(MsgId(0))
     }

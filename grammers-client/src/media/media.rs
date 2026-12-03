@@ -301,17 +301,15 @@ impl Document {
         }
     }
 
-    /// Return the file's name.
-    ///
-    /// If the file was uploaded with no file name, the returned string will be empty.
+    /// Return the file's name, if the document includes a filename attribute.
     ///
     /// Note that the file name is not necessarily valid as seen by the OS,
     /// and using it directly as the download location is subject to causing
-    /// path trasversal attacks.
+    /// path traversal attacks.
     pub fn name(&self) -> Option<&str> {
         use tl::enums::Document as D;
 
-        match self.raw.document.as_ref().unwrap() {
+        match self.raw.document.as_ref()? {
             D::Empty(_) => None,
             D::Document(document) => document.attributes.iter().find_map(|attr| match attr {
                 tl::enums::DocumentAttribute::Filename(attr) => Some(attr.file_name.as_ref()),
@@ -341,7 +339,7 @@ impl Document {
     /// The size of the file.
     pub fn size(&self) -> Option<usize> {
         match self.raw.document.as_ref() {
-            Some(tl::enums::Document::Document(d)) => Some(d.size as usize),
+            Some(tl::enums::Document::Document(d)) => usize::try_from(d.size).ok(),
             _ => None,
         }
     }
@@ -923,5 +921,64 @@ impl From<Photo> for Media {
 impl Downloadable for ChatPhoto {
     fn to_raw_input_location(&self) -> Option<tl::enums::InputFileLocation> {
         Some(self.raw.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn document_metadata_handles_missing_files_and_sizes() {
+        let mut document = Document::from_raw_media(tl::types::MessageMediaDocument {
+            nopremium: false,
+            spoiler: false,
+            video: false,
+            round: false,
+            voice: false,
+            document: None,
+            alt_documents: None,
+            video_cover: None,
+            video_timestamp: None,
+            ttl_seconds: Some(5),
+        });
+        assert_eq!(document.name(), None);
+        assert_eq!(document.size(), None);
+
+        document.raw.document = Some(tl::types::DocumentEmpty { id: 7 }.into());
+        assert_eq!(document.name(), None);
+        assert_eq!(document.size(), None);
+
+        document.raw.document = Some(
+            tl::types::Document {
+                id: 7,
+                access_hash: 1,
+                file_reference: Vec::new(),
+                date: 1,
+                mime_type: String::new(),
+                size: -1,
+                thumbs: None,
+                video_thumbs: None,
+                dc_id: 2,
+                attributes: Vec::new(),
+            }
+            .into(),
+        );
+        assert_eq!(document.name(), None);
+        assert_eq!(document.size(), None);
+        assert!(document.to_raw_input_location().is_some());
+
+        let Some(tl::enums::Document::Document(raw)) = &mut document.raw.document else {
+            unreachable!();
+        };
+        raw.size = 0;
+        raw.attributes.push(
+            tl::types::DocumentAttributeFilename {
+                file_name: "test.webp".into(),
+            }
+            .into(),
+        );
+        assert_eq!(document.name(), Some("test.webp"));
+        assert_eq!(document.size(), Some(0));
     }
 }

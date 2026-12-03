@@ -2,7 +2,9 @@
 
 ## grammers-crypto
 
-Used for its `RingBuffer` type.
+Provides the obfuscation cipher for MTProxy and the cipher operations used by
+the loopback test peers. Ordinary connections use the buffer exported by
+`grammers-mtproto`.
 
 ## grammers-mtproto
 

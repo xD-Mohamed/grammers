@@ -42,9 +42,12 @@ fn downstream_serializers_sinks_and_deque_extensions_remain_compatible() {
 }
 
 #[test]
-fn legacy_ttl_call_patterns_and_conversion_remain_available() {
+fn both_ttl_call_patterns_and_conversions_are_available() {
     let _: InputMedia = InputMedia::new().media_ttl(None);
     let _: InputMedia = InputMedia::new().media_ttl(Some(TimeToLive::Unlimited));
+    let _: InputMedia = InputMedia::new().media_ttl(TimeToLive::Unlimited);
+    let mapped: Option<i32> = TimeToLive::ViewableOnce.into();
+    assert_eq!(mapped, Some(i32::MAX));
     assert_eq!(i32::try_from(TimeToLive::Unlimited), Ok(0));
     assert_eq!(i32::try_from(TimeToLive::ViewableOnce), Ok(i32::MAX));
 }

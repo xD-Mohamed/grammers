@@ -1,12 +1,11 @@
 [package]
 name = "grammers-crypto"
-version = "0.10.0"
+version = "0.12.0"
 authors = ["Lonami Exo <totufals@hotmail.com>"]
 license = "MIT OR Apache-2.0"
 description = """
 Several cryptographic utilities to work with Telegram's data.
 """
-homepage = "https://github.com/xD-Mohamed/grammers"
 documentation = "https://xd-mohamed.github.io/grammers/api/grammers_crypto/"
 repository = "https://github.com/xD-Mohamed/grammers"
 keywords = ["telegram", "tl"]
@@ -14,20 +13,20 @@ categories = ["cryptography"]
 edition = "2024"
 
 [dependencies]
-aes = "0.9.1"
+aes = "0.9.4"
 getrandom = "0.4.3"
 glass_pumpkin = "2.0.0"
 hmac = "0.13.0"
 num-bigint = "0.5"
 pbkdf2 = "0.13.0"
 sha1 = "0.11.0"
-sha2 = "0.11.0"
+sha2 = "0.11.1"
 num-traits = "0.2.19"
 ctr = "0.10.1"
 
 [dev-dependencies]
 bencher = "0.1.5"
-toml = "1.1.2"
+toml = "1.2.1"
 
 [[bench]]
 name = "cipher"

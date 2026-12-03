@@ -117,13 +117,24 @@ pub fn check_p_and_g(p: &[u8], g: &i32) -> bool {
         return false;
     }
 
-    check_p_prime_and_subgroup(p, g)
+    check_p_prime_and_subgroup(&BigUint::from_bytes_be(p), *g, p == TELEGRAM_DH_PRIME)
+        .unwrap_or(false)
 }
 
-fn check_p_prime_and_subgroup(p: &[u8], g: &i32) -> bool {
-    let known_prime = p == TELEGRAM_DH_PRIME;
-    let p = &BigUint::from_bytes_be(p);
+/// Validates a 2048-bit safe prime and the generator's subgroup rules.
+/// A failed randomness source during primality testing is returned to the caller.
+pub fn check_dh_prime(p: &BigUint, g: i32) -> Result<bool, glass_pumpkin::error::Error> {
+    if p.bits() != 2048 {
+        return Ok(false);
+    }
+    check_p_prime_and_subgroup(p, g, p.to_bytes_be() == TELEGRAM_DH_PRIME)
+}
 
+fn check_p_prime_and_subgroup(
+    p: &BigUint,
+    g: i32,
+    known_prime: bool,
+) -> Result<bool, glass_pumpkin::error::Error> {
     let valid_subgroup = match g {
         2 => p % 8u8 == BigUint::from(7u8),
         3 => p % 3u8 == BigUint::from(2u8),
@@ -146,7 +157,11 @@ fn check_p_prime_and_subgroup(p: &[u8], g: &i32) -> bool {
     };
     // Reject invalid generators before the expensive check; unavailable OS
     // randomness is a validation failure, never permission to skip primality.
-    valid_subgroup && (known_prime || safe_prime::check(p).unwrap_or(false))
+    if valid_subgroup && !known_prime {
+        safe_prime::check(p)
+    } else {
+        Ok(valid_subgroup)
+    }
 }
 
 fn check_p_len(p: &[u8]) -> bool {
@@ -394,10 +409,10 @@ mod tests {
     }
 
     fn assert_incorrect_pg(p: u32, g: i32) {
-        assert!(!check_p_prime_and_subgroup(p.to_be_bytes().as_ref(), &g))
+        assert!(!check_p_prime_and_subgroup(&p.into(), g, false).unwrap())
     }
 
     fn assert_correct_pg(p: u32, g: i32) {
-        assert!(check_p_prime_and_subgroup(p.to_be_bytes().as_ref(), &g))
+        assert!(check_p_prime_and_subgroup(&p.into(), g, false).unwrap())
     }
 }

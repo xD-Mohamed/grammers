@@ -1,12 +1,11 @@
 [package]
 name = "grammers-tl-gen"
-version = "0.10.0"
+version = "0.12.0"
 authors = ["Lonami Exo <totufals@hotmail.com>"]
 license = "MIT OR Apache-2.0"
 description = """
 Rust code generator from Telegram's API definitions.
 """
-homepage = "https://github.com/xD-Mohamed/grammers"
 documentation = "https://xd-mohamed.github.io/grammers/api/grammers_tl_gen/"
 repository = "https://github.com/xD-Mohamed/grammers"
 keywords = ["telegram", "tl"]
@@ -14,7 +13,7 @@ categories = []
 edition = "2024"
 
 [dependencies]
-grammers-tl-parser = { path = "../grammers-tl-parser", version = "1.2.2" }
+grammers-tl-parser = { path = "../grammers-tl-parser", version = "2.0.0" }
 
 [dev-dependencies]
-toml = "1.1.2"
+toml = "1.2.1"

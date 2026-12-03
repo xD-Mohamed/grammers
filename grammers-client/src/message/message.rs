@@ -74,7 +74,7 @@ impl Message {
                 legacy: false,
                 edit_hide: false,
                 pinned: false,
-                noforwards: false, // TODO true if channel has noforwads?
+                noforwards: input.protect_content,
                 video_processing_pending: false,
                 paid_suggested_post_stars: false,
                 invert_media: input.invert_media,

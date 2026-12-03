@@ -8,29 +8,45 @@
 
 use std::env;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, BufWriter, Read};
+use std::io::{self, BufRead, BufReader, BufWriter};
 use std::path::Path;
 
 use grammers_tl_gen::{Config, Outputs, generate_rust_code};
 use grammers_tl_parser::parse_tl_file;
 use grammers_tl_parser::tl::Definition;
 
-/// Load the type language definitions from a certain file.
-/// Parse errors will be printed to `stderr`, and only the
-/// valid results will be returned.
+/// These built-ins have hand-written Rust implementations and use the TL
+/// metagrammar rather than constructor syntax. Every other declaration must
+/// parse, or the advertised layer would promise types missing from the build.
 fn load_tl(file: &str) -> io::Result<Vec<Definition>> {
-    let mut file = File::open(file)?;
     let mut contents = String::new();
-    file.read_to_string(&mut contents)?;
-    Ok(parse_tl_file(&contents)
-        .filter_map(|d| match d {
-            Ok(d) => Some(d),
-            Err(e) => {
-                eprintln!("TL: parse error: {e:?}");
-                None
-            }
+    for line in BufReader::new(File::open(file)?).lines() {
+        let line = line?;
+        let declaration = line
+            .split_once("//")
+            .map_or(line.as_str(), |(tl, _)| tl)
+            .trim();
+        if matches!(
+            declaration,
+            "int ? = Int;"
+                | "long ? = Long;"
+                | "double ? = Double;"
+                | "string ? = String;"
+                | "vector {t:Type} # [ t ] = Vector t;"
+                | "vector#1cb5c415 {t:Type} # [ t ] = Vector t;"
+                | "int128 4*[ int ] = Int128;"
+                | "int256 8*[ int ] = Int256;"
+        ) {
+            continue;
+        }
+        contents.push_str(declaration);
+        contents.push('\n');
+    }
+    parse_tl_file(&contents)
+        .map(|d| {
+            d.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{file}: {e:?}")))
         })
-        .collect())
+        .collect()
 }
 
 /// Find the `// LAYER #` comment, and return its value if it's valid.

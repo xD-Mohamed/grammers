@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Telegram layer 234 and grammers 0.12 integration
+
+- Updated to Codeberg `11e13a98`, with the complete Telegram Desktop layer 234
+  schema and the additional `bots.setBotSettings` request verified against
+  TDLib and Kurigram. Raw callers can access all 879 API methods. See
+  [the schema comparison and compatibility notes](UPSTREAM.md).
+- Use `grammers_mtproto::connection::State` to drive the protocol with an
+  external I/O loop. `ConnectionParams::transport` supplies fresh framing on
+  each ordinary connection. Existing explicit configuration literals can use
+  `..Default::default()` to select Abridged.
+- TL parser 2.0 exposes `name()`, `namespace()` and `full_name()` on types and
+  definitions. Match normal parameters as `ParameterType::Normal(param)` and
+  read `param.ty` and `param.flag`. TL values can stream bytes into a slice
+  callback with `serialize_to`. Concrete types can verify the constructor on
+  input with `from_boxed_bytes`.
+- The media TTL setters accept both a bare `TimeToLive` and the fork's
+  `Option<TimeToLive>`. A bare unlimited value omits the wire field. Passing
+  `Some(TimeToLive::Unlimited)` writes zero. Callers relying on type inference
+  with `Default::default()` can spell the absent value as `None`.
+- Bots can protect outgoing text and media with
+  `InputMessage::protect_content(true)`. Album preparation moves media into
+  uploads without a deep clone. Missing document names and sizes outside the
+  target's `usize` range return `None`.
+
 ## Unreleased: the TL types without a schema build without a warning
 
 - `grammers-tl-types` built with neither `tl-api` nor `tl-mtproto` warned of five

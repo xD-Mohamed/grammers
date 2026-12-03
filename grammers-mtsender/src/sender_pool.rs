@@ -68,13 +68,7 @@ struct ConnectPacing {
 /// How long to wait after warning the user that the updates was dropped.
 const UPDATES_DROPPED_LOG_COOLDOWN: Duration = Duration::from_secs(300);
 
-/// The lightest framing: one length byte for packets under 508 bytes, four
-/// above, and no checksum (TCP already has one). `Full` adds twelve bytes
-/// and a CRC32 to every packet in both directions.
-#[cfg(not(feature = "proxy"))]
-pub(crate) type Transport = transport::Abridged;
-#[cfg(feature = "proxy")]
-pub(crate) type Transport = crate::ProxyTransport;
+pub(crate) type Transport = Box<dyn transport::Transport + Send>;
 
 type InvokeResponse = Vec<u8>;
 
@@ -1307,14 +1301,18 @@ impl ConnectionSetup {
         &mut self,
         dc_option: &DcOption,
     ) -> Result<(Sender<Transport, mtp::Encrypted>, tl::types::Config), InvocationError> {
-        #[cfg(not(feature = "proxy"))]
-        let transport = || Ok::<_, std::io::Error>(Transport::new());
-        #[cfg(feature = "proxy")]
-        let transport = || match self.connection_params.proxy_url.as_deref() {
-            Some(proxy) => {
-                Transport::for_connection(proxy, dc_option, self.connection_params.use_ipv6)
+        let transport = || -> std::io::Result<Transport> {
+            #[cfg(feature = "proxy")]
+            if let Some(url) = self.connection_params.proxy_url.as_deref()
+                && let Some(proxy) = crate::ProxyTransport::for_connection(
+                    url,
+                    dc_option,
+                    self.connection_params.use_ipv6,
+                )?
+            {
+                return Ok(Box::new(proxy));
             }
-            None => Ok(Transport::new()),
+            Ok((self.connection_params.transport)())
         };
 
         let address = if self.connection_params.use_ipv6 {
@@ -1703,6 +1701,11 @@ impl fmt::Debug for Request {
 }
 
 #[cfg(test)]
+fn test_transport() -> Transport {
+    Box::new(transport::Abridged::new())
+}
+
+#[cfg(test)]
 mod optimization_tests {
     use super::*;
     use tl::Serializable;
@@ -1712,7 +1715,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -1771,7 +1774,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -2067,7 +2070,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -2145,7 +2148,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -2298,7 +2301,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -2357,7 +2360,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -2629,6 +2632,7 @@ mod optimization_tests {
             revoke_pm_inbox: false,
             blocked_mode: false,
             force_try_ipv6: false,
+            fpnv_allowed: false,
             date: 1_700_000_000,
             expires: 1_700_003_600,
             test_mode: false,
@@ -2693,7 +2697,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, _peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -3480,6 +3484,14 @@ mod optimization_tests {
         bytes
     }
 
+    fn too_deep_account_difference() -> Vec<u8> {
+        use tl::Identifiable;
+        let mut bytes = tl::types::updates::Difference::CONSTRUCTOR_ID.to_bytes();
+        0u32.serialize(&mut bytes); // No topics before new_messages.
+        bytes.extend(too_deep_vector());
+        bytes
+    }
+
     fn assert_nesting_error(error: &InvocationError) {
         assert!(
             matches!(
@@ -3497,7 +3509,7 @@ mod optimization_tests {
     #[tokio::test(start_paused = true)]
     async fn unreadable_account_difference_is_paced_and_keeps_its_position() {
         use grammers_session::types::{UpdateState, UpdatesState};
-        use tl::{Deserializable, Identifiable, Serializable};
+        use tl::{Deserializable, Serializable};
         let session = Arc::new(grammers_session::storages::MemorySession::default());
         cache_self_user(session.as_ref()).await;
         session
@@ -3522,8 +3534,7 @@ mod optimization_tests {
             .send(UpdatesLike::Updates(tl::enums::Updates::TooLong))
             .await
             .unwrap();
-        let mut unreadable = tl::types::updates::Difference::CONSTRUCTOR_ID.to_bytes();
-        unreadable.extend(too_deep_vector());
+        let unreadable = too_deep_account_difference();
         let (result, ()) = tokio::time::timeout(Duration::from_secs(1), async {
             tokio::join!(receiver.next(), async {
                 let Request::Invoke { body, tx, .. } = pool.runner.request_rx.recv().await.unwrap()
@@ -3649,6 +3660,7 @@ mod optimization_tests {
                 assert_eq!(request.pts, 20);
                 tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                     tl::types::updates::ChannelDifference {
+                        topics: None,
                         r#final: true,
                         pts: 25,
                         timeout: None,
@@ -3682,7 +3694,7 @@ mod optimization_tests {
         use grammers_session::types::{
             ChannelState, PeerAuth, PeerInfo, UpdateState, UpdatesState,
         };
-        use tl::{Deserializable, Identifiable, Serializable};
+        use tl::{Deserializable, Serializable};
         let session = Arc::new(grammers_session::storages::MemorySession::default());
         cache_self_user(session.as_ref()).await;
         session
@@ -3711,8 +3723,7 @@ mod optimization_tests {
         )
         .await
         .unwrap();
-        let mut unreadable = tl::types::updates::Difference::CONSTRUCTOR_ID.to_bytes();
-        unreadable.extend(too_deep_vector());
+        let unreadable = too_deep_account_difference();
         // Only the account sequence is unreadable. Each failure is reported and its
         // position holds until the retries are spent. Recovery alternates, so the
         // healthy channel completes without waiting for the account.
@@ -3751,6 +3762,7 @@ mod optimization_tests {
                         assert_eq!(request.pts, 10);
                         tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                             tl::types::updates::ChannelDifference {
+                                topics: None,
                                 r#final: true,
                                 pts: 12,
                                 timeout: None,
@@ -3979,6 +3991,8 @@ mod optimization_tests {
             let too_long = || {
                 short_update(
                     tl::types::UpdateChannelTooLong {
+                        last_msg_id: None,
+                        last_msg_date: None,
                         channel_id: 7,
                         pts: None,
                     }
@@ -4007,6 +4021,7 @@ mod optimization_tests {
                 if accepted {
                     tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                         tl::types::updates::ChannelDifference {
+                            topics: None,
                             r#final: true,
                             pts: 15,
                             timeout: None,
@@ -4067,6 +4082,7 @@ mod optimization_tests {
                     assert!(retried_from.elapsed() < Duration::from_secs(20));
                     tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                         tl::types::updates::ChannelDifference {
+                            topics: None,
                             r#final: true,
                             pts: 31,
                             timeout: None,
@@ -4412,6 +4428,8 @@ mod optimization_tests {
                 tl::types::UpdateShort {
                     date: 1,
                     update: tl::types::UpdateChannelTooLong {
+                        last_msg_id: None,
+                        last_msg_date: None,
                         channel_id: 7,
                         pts: Some(999),
                     }
@@ -4458,6 +4476,7 @@ mod optimization_tests {
                     assert_eq!(request.limit, if cached_bot { 100000 } else { 100 });
                     assert!(matches!(request.channel, tl::enums::InputChannel::Channel(c) if c.channel_id == 7 && c.access_hash == 123));
                     tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(tl::types::updates::ChannelDifference {
+                        topics: None,
                         r#final: true, pts: pts + 1, timeout: (pts == 10).then_some(0),
                         new_messages: vec![], other_updates: vec![tl::enums::Update::Config], chats: vec![], users: vec![],
                     }).to_bytes())).unwrap();
@@ -4731,6 +4750,8 @@ mod optimization_tests {
                 tl::types::UpdateShort {
                     date: 1,
                     update: tl::types::UpdateChannelTooLong {
+                        last_msg_id: None,
+                        last_msg_date: None,
                         channel_id: i64::MAX,
                         pts: Some(1),
                     }
@@ -5258,7 +5279,7 @@ mod optimization_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (sender, peer) = tokio::join!(
             connect_with_auth(
-                Transport::new(),
+                test_transport(),
                 ServerAddr::Tcp {
                     address: listener.local_addr().unwrap()
                 },
@@ -5498,6 +5519,7 @@ mod optimization_tests {
                         } else {
                             Ok(tl::enums::updates::ChannelDifference::Difference(
                                 tl::types::updates::ChannelDifference {
+                                    topics: None,
                                     r#final: true,
                                     pts: 11,
                                     timeout: None,
@@ -5682,6 +5704,8 @@ mod optimization_tests {
                         .into_iter()
                         .map(|channel_id| {
                             tl::types::UpdateChannelTooLong {
+                                last_msg_id: None,
+                                last_msg_date: None,
                                 channel_id,
                                 pts: Some(1000),
                             }
@@ -5851,6 +5875,7 @@ mod optimization_tests {
             );
             tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                 tl::types::updates::ChannelDifference {
+                    topics: None,
                     r#final: true,
                     pts: 15,
                     timeout: None,
@@ -5963,6 +5988,7 @@ mod optimization_tests {
                 );
                 tx.send(Ok(tl::enums::updates::ChannelDifference::Difference(
                     tl::types::updates::ChannelDifference {
+                        topics: None,
                         r#final: true,
                         pts: 11,
                         timeout: None,
@@ -6472,6 +6498,7 @@ mod optimization_tests {
             session,
             1,
             ConnectionParams {
+                transport: Box::new(|| Box::new(transport::Intermediate::new())),
                 receive_updates: false,
                 connection_timeout: Some(Duration::from_secs(5)),
                 ..ConnectionParams::default()
@@ -6489,17 +6516,17 @@ mod optimization_tests {
             .unwrap();
         tokio::time::timeout(Duration::from_secs(2), async {
             let (mut first, _) = listener.accept().await.unwrap();
-            assert_eq!(first.read_u8().await.unwrap(), 0xef);
-            let mut rejection = vec![1]; // abridged one-word status packet
+            assert_eq!(first.read_u32_le().await.unwrap(), 0xeeeeeeee);
+            let mut rejection = 4i32.to_le_bytes().to_vec();
             rejection.extend((-404i32).to_le_bytes());
             first.write_all(&rejection).await.unwrap();
             // Keep the first socket alive with unread request bytes, avoiding
             // a TCP reset that could race the definitive status response.
             let (mut fresh, _) = listener.accept().await.unwrap();
-            assert_eq!(fresh.read_u8().await.unwrap(), 0xef);
-            let words = fresh.read_u8().await.unwrap();
-            assert!(words < 127);
-            let mut body = vec![0; usize::from(words) * 4];
+            assert_eq!(fresh.read_u32_le().await.unwrap(), 0xeeeeeeee);
+            let bytes = fresh.read_u32_le().await.unwrap() as usize;
+            assert!(bytes < 512);
+            let mut body = vec![0; bytes];
             fresh.read_exact(&mut body).await.unwrap();
             assert_eq!(&body[..8], &[0; 8]); // unencrypted auth_key_id
             assert_eq!(
@@ -6732,7 +6759,7 @@ mod optimization_tests {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
             let (sender, peer) = tokio::join!(
-                connect_with_auth(Transport::new(), ServerAddr::Tcp { address }, [0; 256]),
+                connect_with_auth(test_transport(), ServerAddr::Tcp { address }, [0; 256]),
                 listener.accept(),
             );
             let mut sender = sender.unwrap();
@@ -6779,7 +6806,7 @@ mod optimization_tests {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
             let (sender, peer) = tokio::join!(
-                connect_with_auth(Transport::new(), ServerAddr::Tcp { address }, [0; 256]),
+                connect_with_auth(test_transport(), ServerAddr::Tcp { address }, [0; 256]),
                 listener.accept(),
             );
             let sender = sender.unwrap();
@@ -7330,7 +7357,7 @@ mod footprint_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (sender, _peer) = tokio::join!(
-            connect_with_auth(Transport::new(), ServerAddr::Tcp { address }, [0; 256]),
+            connect_with_auth(test_transport(), ServerAddr::Tcp { address }, [0; 256]),
             listener.accept()
         );
         let sender = sender.unwrap();

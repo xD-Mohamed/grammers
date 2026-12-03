@@ -109,12 +109,13 @@ pub struct InputVideo {
 pub enum TimeToLive {
     /// Never self-destruct.
     Unlimited,
-    /// Immediately self-destruct after it's played.
+    /// Self-destruct after the first viewing.
     ViewableOnce,
-    /// Live the specified duration.
+    /// Remain viewable for the specified duration after opening.
     ///
-    /// Note: `Duration::ZERO` is equivalent to [`Self::Unlimited`],
-    /// and `Duration::from_secs(i32::MAX)` is equivalent to [`Self::ViewableOnce`].
+    /// Passing this variant directly to a media builder clamps its whole seconds
+    /// to `1..=i32::MAX - 1`. The legacy optional form preserves zero and
+    /// [`i32::MAX`] as the unlimited and view-once sentinels.
     Duration(Duration),
 }
 
@@ -127,6 +128,41 @@ impl TryFrom<TimeToLive> for i32 {
             TimeToLive::ViewableOnce => Ok(i32::MAX),
             TimeToLive::Duration(d) => d.as_secs().try_into(),
         }
+    }
+}
+
+impl From<TimeToLive> for Option<i32> {
+    fn from(ttl: TimeToLive) -> Self {
+        match ttl {
+            TimeToLive::Unlimited => None,
+            TimeToLive::ViewableOnce => Some(i32::MAX),
+            TimeToLive::Duration(duration) => {
+                Some(duration.as_secs().clamp(1, (i32::MAX - 1) as u64) as i32)
+            }
+        }
+    }
+}
+
+/// TTL argument for [`InputMedia::media_ttl`] and [`InputVideo::ttl`].
+///
+/// Pass a [`TimeToLive`] directly to omit unlimited TTLs and clamp duration
+/// values to `1..=i32::MAX - 1` whole seconds. Passing `Option<TimeToLive>` uses
+/// the original encoding. `None` omits the field, `Some(TimeToLive::Unlimited)`
+/// encodes zero, and durations use their whole seconds. Both forms encode
+/// view-once as [`i32::MAX`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MediaTtl(Option<i32>);
+
+impl From<TimeToLive> for MediaTtl {
+    fn from(ttl: TimeToLive) -> Self {
+        Self(ttl.into())
+    }
+}
+
+impl From<Option<TimeToLive>> for MediaTtl {
+    /// Panics when the duration's whole seconds exceed [`i32::MAX`].
+    fn from(ttl: Option<TimeToLive>) -> Self {
+        Self(ttl.map(|value| value.try_into().expect("TTL exceeds i32::MAX seconds")))
     }
 }
 
@@ -387,14 +423,15 @@ impl InputMedia {
     ///
     /// # Panics
     ///
-    /// Panics if the given [`TimeToLive::Duration`] is longer than [`i32::MAX`] seconds.
-    /// Use [`Self::try_media_ttl`] to handle this as an error.
-    pub fn media_ttl(mut self, ttl: Option<TimeToLive>) -> Self {
-        self.media_ttl = ttl.map(|t| t.try_into().unwrap());
+    /// The legacy `Some(TimeToLive::Duration(...))` form panics if its whole seconds
+    /// exceed [`i32::MAX`]. [`Self::try_media_ttl`] reports this as an error.
+    /// A directly supplied [`TimeToLive`] clamps durations to the range described by [`MediaTtl`].
+    pub fn media_ttl(mut self, ttl: impl Into<MediaTtl>) -> Self {
+        self.media_ttl = ttl.into().0;
         self
     }
 
-    /// Fallible version of [`Self::media_ttl`], with the same TTL meanings and ordering.
+    /// Fallible version of the optional form of [`Self::media_ttl`].
     ///
     /// `None` omits the TTL, [`TimeToLive::Unlimited`] encodes zero, and
     /// [`TimeToLive::ViewableOnce`] encodes [`i32::MAX`]. Durations are not clamped.
@@ -635,14 +672,15 @@ impl InputVideo {
     ///
     /// # Panics
     ///
-    /// Panics if the given [`TimeToLive::Duration`] is longer than [`i32::MAX`] seconds.
-    /// Use [`Self::try_ttl`] to handle this as an error.
-    pub fn ttl(mut self, ttl: Option<TimeToLive>) -> Self {
-        self.ttl = ttl.map(|t| t.try_into().unwrap());
+    /// The legacy `Some(TimeToLive::Duration(...))` form panics if its whole seconds
+    /// exceed [`i32::MAX`]. [`Self::try_ttl`] reports this as an error.
+    /// A directly supplied [`TimeToLive`] clamps durations to the range described by [`MediaTtl`].
+    pub fn ttl(mut self, ttl: impl Into<MediaTtl>) -> Self {
+        self.ttl = ttl.into().0;
         self
     }
 
-    /// Fallible version of [`Self::ttl`], preserving its TTL meanings without clamping.
+    /// Fallible version of the optional form of [`Self::ttl`], with no clamping.
     ///
     /// # Errors
     ///
@@ -780,6 +818,33 @@ mod tests {
             ),
         ] {
             assert_eq!(InputMedia::new().media_ttl(ttl).media_ttl, expected);
+        }
+    }
+
+    #[test]
+    fn direct_media_ttl_reserves_unlimited_and_view_once_for_named_variants() {
+        for (ttl, expected) in [
+            (TimeToLive::Unlimited, None),
+            (TimeToLive::ViewableOnce, Some(i32::MAX)),
+            (TimeToLive::Duration(Duration::ZERO), Some(1)),
+            (TimeToLive::Duration(Duration::from_millis(999)), Some(1)),
+            (TimeToLive::Duration(Duration::from_secs(60)), Some(60)),
+            (
+                TimeToLive::Duration(Duration::from_secs(i32::MAX as u64)),
+                Some(i32::MAX - 1),
+            ),
+            (TimeToLive::Duration(Duration::MAX), Some(i32::MAX - 1)),
+        ] {
+            let photo = InputMedia::new().media_ttl(ttl.clone()).photo(uploaded());
+            let Some(tl::enums::InputMedia::UploadedPhoto(photo)) = photo.media else {
+                panic!("expected uploaded photo");
+            };
+            assert_eq!(photo.ttl_seconds, expected);
+            let video: tl::enums::InputMedia = InputVideo::new(uploaded()).ttl(ttl).into();
+            let tl::enums::InputMedia::UploadedDocument(video) = video else {
+                panic!("expected uploaded video");
+            };
+            assert_eq!(video.ttl_seconds, expected);
         }
     }
 

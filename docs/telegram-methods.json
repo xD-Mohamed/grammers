@@ -1202,6 +1202,14 @@
       "status": "ok",
       "sha256": "d9d54529318dd6df3af03e09d0e5de7eee38700e1a96f9c0a2a2dbf8446879ec"
     },
+    "aicompose.setChatStyle": {
+      "constructor": "5d9939c0",
+      "source": "https://core.telegram.org/method/aicompose.setChatStyle.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "aicompose.updateTone": {
       "constructor": "903bcf59",
       "source": "https://core.telegram.org/method/aicompose.updateTone.md",
@@ -1781,6 +1789,14 @@
       "status": "ok",
       "sha256": "d140c996005f931d1d8315309b633648ce092a00e6de2459875db67c0f35290f"
     },
+    "bots.setBotSettings": {
+      "constructor": "7cc0c0ca",
+      "source": "https://core.telegram.org/method/bots.setBotSettings.md",
+      "retrieved_at": "2026-12-03T02:57:21+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "bots.setCustomVerification": {
       "constructor": "f4946757",
       "source": "https://core.telegram.org/method/bots.setCustomVerification.md",
@@ -2240,9 +2256,9 @@
       "sha256": "2645638868fc1f9e3305cb1025ffacdc0ff9c08198dd59bd01abe2609a7b421e"
     },
     "channels.toggleForum": {
-      "constructor": "3ff75734",
+      "constructor": "a2952b54",
       "source": "https://core.telegram.org/method/channels.toggleForum.md",
-      "retrieved_at": "2026-10-21T03:38:08+00:00",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
       "availability": "users",
       "official_constructor": "3ff75734",
       "status": "ok",
@@ -2599,6 +2615,14 @@
       "status": "ok",
       "sha256": "0166d0681cc48bfbd55c48067e01813cbd98558cf4d8e0c31fb0142bffaf3152"
     },
+    "contacts.exportNoPaidMessagesToken": {
+      "constructor": "83c586ae",
+      "source": "https://core.telegram.org/method/contacts.exportNoPaidMessagesToken.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "contacts.getBirthdays": {
       "constructor": "daeda864",
       "source": "https://core.telegram.org/method/contacts.getBirthdays.md",
@@ -2697,6 +2721,14 @@
       "official_constructor": "2c800be5",
       "status": "ok",
       "sha256": "9a06a979c229b7a82da9566ca9792bd58e08dad8d95dc71d8762404baa796ab0"
+    },
+    "contacts.importNoPaidMessagesToken": {
+      "constructor": "35a7c6ca",
+      "source": "https://core.telegram.org/method/contacts.importNoPaidMessagesToken.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "contacts.resetSaved": {
       "constructor": "879537f1",
@@ -3264,9 +3296,9 @@
       "sha256": "b9de7f033aaa41f513e9122fb7b727b154aada4f7866dfa0b10a87a25c02ff30"
     },
     "messages.acceptUrlAuth": {
-      "constructor": "67a3f0de",
+      "constructor": "18dd4e92",
       "source": "https://core.telegram.org/method/messages.acceptUrlAuth.md",
-      "retrieved_at": "2026-10-21T03:38:15+00:00",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
       "availability": "users",
       "official_constructor": "67a3f0de",
       "status": "ok",
@@ -3676,6 +3708,14 @@
       "status": "ok",
       "sha256": "38a36a406b66672e8b30088da6559c41fc426524ed1abf5d2170ed785aa983c0"
     },
+    "messages.editInlineBotMessageWidgetData": {
+      "constructor": "6396ce2b",
+      "source": "https://core.telegram.org/method/messages.editInlineBotMessageWidgetData.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.editMessage": {
       "constructor": "b106e66c",
       "source": "https://core.telegram.org/method/messages.editMessage.md",
@@ -3685,6 +3725,14 @@
       "status": "ok",
       "sha256": "4a647194ab99978222a0370838ef17749206ecaed08958b9de3d5c413e9840ff"
     },
+    "messages.editMessageWidgetData": {
+      "constructor": "f624bc1e",
+      "source": "https://core.telegram.org/method/messages.editMessageWidgetData.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.editQuickReplyShortcut": {
       "constructor": "5c003cef",
       "source": "https://core.telegram.org/method/messages.editQuickReplyShortcut.md",
@@ -3693,6 +3741,14 @@
       "official_constructor": "5c003cef",
       "status": "ok",
       "sha256": "4062f9059c11b6dc3bf309e465cb6b1e8680788a2101178a18215b56b2844e50"
+    },
+    "messages.editWidgetData": {
+      "constructor": "eac343c0",
+      "source": "https://core.telegram.org/method/messages.editWidgetData.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "messages.exportChatInvite": {
       "constructor": "a455de90",
@@ -3819,6 +3875,14 @@
       "official_constructor": "9342ca07",
       "status": "ok",
       "sha256": "43f59aa29e1387a16faa4d9f9d518222e04d7eec9e8e7c5b0bdb86923d2eb1a6"
+    },
+    "messages.getBotWidgetQueryAnswer": {
+      "constructor": "5c550579",
+      "source": "https://core.telegram.org/method/messages.getBotWidgetQueryAnswer.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "messages.getChatInviteImporters": {
       "constructor": "df04dd4e",
@@ -4082,9 +4146,9 @@
       "sha256": "034a80e6a85c7925a0927bfe827a7e6d18b049dd2bd2adbcc25a840a86bc4f18"
     },
     "messages.getForumTopics": {
-      "constructor": "3ba47bff",
+      "constructor": "c68c219a",
       "source": "https://core.telegram.org/method/messages.getForumTopics.md",
-      "retrieved_at": "2026-10-21T03:38:20+00:00",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
       "availability": "users",
       "official_constructor": "3ba47bff",
       "status": "ok",
@@ -4485,6 +4549,14 @@
       "status": "ok",
       "sha256": "d057052932c819d147dd394f8ae4babfc567cfb937caa37c9861d1726e0a3e3b"
     },
+    "messages.getShareThemeBackdrops": {
+      "constructor": "f4599ef2",
+      "source": "https://core.telegram.org/method/messages.getShareThemeBackdrops.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.getSplitRanges": {
       "constructor": "1cff7e08",
       "source": "https://core.telegram.org/method/messages.getSplitRanges.md",
@@ -4539,6 +4611,22 @@
       "status": "ok",
       "sha256": "68fd2246621a51d19fec18c696b74c7bbae98973f58d3773035f71835fb5895d"
     },
+    "messages.getTranscriptionLangs": {
+      "constructor": "ba6cd9aa",
+      "source": "https://core.telegram.org/method/messages.getTranscriptionLangs.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "messages.getTranscriptionModels": {
+      "constructor": "081f6321",
+      "source": "https://core.telegram.org/method/messages.getTranscriptionModels.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.getUnreadMentions": {
       "constructor": "f107e790",
       "source": "https://core.telegram.org/method/messages.getUnreadMentions.md",
@@ -4583,6 +4671,14 @@
       "official_constructor": "570d6f6f",
       "status": "ok",
       "sha256": "0be509d52fa498188b340e0ed4231d7239fc228cb243772c29ef48f949db8d2d"
+    },
+    "messages.getWidgetPublicData": {
+      "constructor": "6fc53181",
+      "source": "https://core.telegram.org/method/messages.getWidgetPublicData.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "messages.hideAllChatJoinRequests": {
       "constructor": "e085f4ea",
@@ -4637,6 +4733,14 @@
       "official_constructor": "c78fe460",
       "status": "ok",
       "sha256": "50f1c4eec01f74ec77d6f212c64c3fd4db1c7df2d785877b4162ccee899a8f8d"
+    },
+    "messages.inviteUsersToBot": {
+      "constructor": "1db7effb",
+      "source": "https://core.telegram.org/method/messages.inviteUsersToBot.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "messages.markDialogUnread": {
       "constructor": "8c5006f8",
@@ -5240,6 +5344,14 @@
       "status": "ok",
       "sha256": "e9171af52adda729c07d8118effc895e40c2c60ba43dbb95bb32abfacc0d5295"
     },
+    "messages.setBotWidgetQueryAnswer": {
+      "constructor": "f8cdec6a",
+      "source": "https://core.telegram.org/method/messages.setBotWidgetQueryAnswer.md",
+      "retrieved_at": "2026-12-03T02:53:42+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.setChatAvailableReactions": {
       "constructor": "864b2581",
       "source": "https://core.telegram.org/method/messages.setChatAvailableReactions.md",
@@ -5329,6 +5441,14 @@
       "official_constructor": "15ad9f64",
       "status": "ok",
       "sha256": "5e243ba884cb6ed22abbdc7b8c1dccead6b7fceb6932d98b8fe53058d2707ca4"
+    },
+    "messages.setShareTheme": {
+      "constructor": "698a9b1a",
+      "source": "https://core.telegram.org/method/messages.setShareTheme.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "messages.setTyping": {
       "constructor": "58943ee2",
@@ -5465,6 +5585,14 @@
       "status": "ok",
       "sha256": "b1c0bd5d2f133559c32c5857c588a7695f6bf3661cefc85b231a06d23553d7c0"
     },
+    "messages.transcribeAudioFile": {
+      "constructor": "072d2ef7",
+      "source": "https://core.telegram.org/method/messages.transcribeAudioFile.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "messages.translateRichMessage": {
       "constructor": "1a542004",
       "source": "https://core.telegram.org/method/messages.translateRichMessage.md",
@@ -5581,6 +5709,14 @@
       "status": "ok",
       "sha256": "bc458b4a6c625448edc2af87969b3cf6643ce9b677d48283c2a4cf0360216462"
     },
+    "payments.acceptStarGiftOnchainOffer": {
+      "constructor": "fbba9ede",
+      "source": "https://core.telegram.org/method/payments.acceptStarGiftOnchainOffer.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "payments.applyGiftCode": {
       "constructor": "f6e26854",
       "source": "https://core.telegram.org/method/payments.applyGiftCode.md",
@@ -5617,6 +5753,14 @@
       "status": "ok",
       "sha256": "98d8230e12f6bcc304c09ade42d04aecc001305df0deddf7cd7df53e1a9b5384"
     },
+    "payments.buyStarGiftOnchain": {
+      "constructor": "5c76a369",
+      "source": "https://core.telegram.org/method/payments.buyStarGiftOnchain.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "payments.canPurchaseStore": {
       "constructor": "4fdc5ea7",
       "source": "https://core.telegram.org/method/payments.canPurchaseStore.md",
@@ -5625,6 +5769,22 @@
       "official_constructor": "4fdc5ea7",
       "status": "ok",
       "sha256": "36012665da783642459cb71045e9515f7f6e52861a21b05676055d69fabf1e11"
+    },
+    "payments.cancelStarGiftOnchainOffer": {
+      "constructor": "1c12babc",
+      "source": "https://core.telegram.org/method/payments.cancelStarGiftOnchainOffer.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "payments.cancelStarGiftOnchainSale": {
+      "constructor": "a24f493a",
+      "source": "https://core.telegram.org/method/payments.cancelStarGiftOnchainSale.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "payments.changeStarsSubscription": {
       "constructor": "c7770878",
@@ -5706,6 +5866,22 @@
       "status": "ok",
       "sha256": "408f08cf102f57817088abc71396a970099cac8e4a3d0480b11a588686f690d5"
     },
+    "payments.declineStarGiftOnchainOffer": {
+      "constructor": "5a1186a6",
+      "source": "https://core.telegram.org/method/payments.declineStarGiftOnchainOffer.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "payments.deleteStarGift": {
+      "constructor": "3cdaf8aa",
+      "source": "https://core.telegram.org/method/payments.deleteStarGift.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "payments.deleteStarGiftCollection": {
       "constructor": "ad5648e8",
       "source": "https://core.telegram.org/method/payments.deleteStarGiftCollection.md",
@@ -5714,6 +5890,22 @@
       "official_constructor": "ad5648e8",
       "status": "ok",
       "sha256": "eba3cbd698927356422e656a0d4b07256476e5ff066783e7a0f082685b86ecf0"
+    },
+    "payments.depositStarGift": {
+      "constructor": "c0a2ea9f",
+      "source": "https://core.telegram.org/method/payments.depositStarGift.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "payments.displayStarGift": {
+      "constructor": "4aa5f0fe",
+      "source": "https://core.telegram.org/method/payments.displayStarGift.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "payments.editConnectedStarRefBot": {
       "constructor": "e4fca4a3",
@@ -5953,9 +6145,9 @@
       "sha256": "2641a22bcb3f365fe29249d246e7bc3a8a39b1935371a36603b4cff946a22e68"
     },
     "payments.getStarGiftWithdrawalUrl": {
-      "constructor": "d06e93a8",
+      "constructor": "c8ca817b",
       "source": "https://core.telegram.org/method/payments.getStarGiftWithdrawalUrl.md",
-      "retrieved_at": "2026-10-21T03:38:41+00:00",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
       "availability": "users",
       "official_constructor": "d06e93a8",
       "status": "ok",
@@ -6150,6 +6342,14 @@
       "status": "ok",
       "sha256": "2d25260afb73144b2356c4960c3b3404801e0bebfabd23f9f89472b7e7c95c21"
     },
+    "payments.sendStarGiftOnchainOffer": {
+      "constructor": "b57d903e",
+      "source": "https://core.telegram.org/method/payments.sendStarGiftOnchainOffer.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "payments.sendStarsForm": {
       "constructor": "7998c914",
       "source": "https://core.telegram.org/method/payments.sendStarsForm.md",
@@ -6195,6 +6395,14 @@
       "status": "ok",
       "sha256": "33aa94ab9ed6740092064d2cbb9009e5a6fb0bfb9e1571e1f06cce7538c45a06"
     },
+    "payments.updateStarGiftOnchainPrice": {
+      "constructor": "c240e3cf",
+      "source": "https://core.telegram.org/method/payments.updateStarGiftOnchainPrice.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
     "payments.updateStarGiftPrice": {
       "constructor": "edbe6ccb",
       "source": "https://core.telegram.org/method/payments.updateStarGiftPrice.md",
@@ -6221,6 +6429,22 @@
       "official_constructor": "b6c8f12b",
       "status": "ok",
       "sha256": "b2016462d2d78fd3f2d17843631747a6a8e5895d45d57181820ebd62e63c4b16"
+    },
+    "payments.withdrawStarGift": {
+      "constructor": "ec2030ae",
+      "source": "https://core.telegram.org/method/payments.withdrawStarGift.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "payments.withdrawStarsRevenueToWallet": {
+      "constructor": "5717e709",
+      "source": "https://core.telegram.org/method/payments.withdrawStarsRevenueToWallet.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
     },
     "phone.acceptCall": {
       "constructor": "3bd2b4a0",
@@ -7588,6 +7812,14 @@
       "constructor": "d9e5d9e2",
       "source": "https://core.telegram.org/method/wallet.sendTransfer.md",
       "retrieved_at": "2026-10-21T03:39:04+00:00",
+      "availability": "unknown",
+      "official_constructor": null,
+      "status": "http-404"
+    },
+    "wallet.setCardStickers": {
+      "constructor": "068509ac",
+      "source": "https://core.telegram.org/method/wallet.setCardStickers.md",
+      "retrieved_at": "2026-12-03T02:53:43+00:00",
       "availability": "unknown",
       "official_constructor": null,
       "status": "http-404"

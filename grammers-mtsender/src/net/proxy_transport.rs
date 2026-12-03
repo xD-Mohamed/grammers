@@ -24,13 +24,13 @@ impl ProxyTransport {
         proxy_url: &str,
         dc: &grammers_session::types::DcOption,
         use_ipv6: bool,
-    ) -> std::io::Result<Self> {
+    ) -> std::io::Result<Option<Self>> {
         let url = url::Url::parse(proxy_url)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidInput, error))?;
         if !mtproxy::is_mtproxy_url(&url) {
-            return Ok(Self::new());
+            return Ok(None);
         }
-        Self::for_proxy(proxy_url, dc_tag(dc, use_ipv6)?)
+        Self::for_proxy(proxy_url, dc_tag(dc, use_ipv6)?).map(Some)
     }
     /// An ordinary abridged transport with no proxy-specific framing.
     pub fn new() -> Self {

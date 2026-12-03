@@ -1,5 +1,21 @@
 # grammers fork
 
+## Current upstream and schema (2026-12-03)
+
+Canonical development is Codeberg `master`, integrated through `11e13a98`.
+The layer 234 schema uses the complete canonical file followed by the
+`bots.setBotSettings` declaration independently published by TDLib and
+Kurigram. On refresh, check whether Desktop has adopted it before appending it.
+The local code generator must fail on unrecognized declarations. Keep the
+hand-written built-ins and the optional schema builds working.
+
+Keep the layer-independent size guards. The new `walletTransactionPeerOnchainGift`
+leaf is boxed. Raw difference fixtures must encode the layer 234 flags word
+before the new-messages vector. Use `State::try_handle_net_write` when feeding
+raw socket write counts into the sans-I/O state. Both TTL setter forms and the
+legacy TL serialization interface have callers. See [UPSTREAM.md](UPSTREAM.md)
+and [CHANGELOG.md](CHANGELOG.md) for wire semantics and migration details.
+
 ## Large TL values (2026-11-10, evening)
 
 - Every update payload over 128 B is boxed by the existing full-name rule: ten on

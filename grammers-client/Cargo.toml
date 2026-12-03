@@ -1,12 +1,11 @@
 [package]
 name = "grammers-client"
-version = "0.10.0"
+version = "0.12.0"
 authors = ["Lonami Exo <totufals@hotmail.com>"]
 license = "MIT OR Apache-2.0"
 description = """
 A high level client to interact with Telegram's API.
 """
-homepage = "https://github.com/xD-Mohamed/grammers"
 documentation = "https://xd-mohamed.github.io/grammers/api/grammers_client/"
 repository = "https://github.com/xD-Mohamed/grammers"
 keywords = ["mtproto", "telegram", "tl"]
@@ -29,22 +28,22 @@ default = ["fs"]
 
 [dependencies]
 base64 = { version = "0.22.1", optional = true }
-futures-util = { version = "0.3.32", default-features = false, features = [
+futures-util = { version = "0.3.34", default-features = false, features = [
     "alloc", "std"
 ] }
-grammers-crypto = { path = "../grammers-crypto", version = "0.10.0" }
-grammers-mtsender = { path = "../grammers-mtsender", version = "0.10.0" }
-grammers-session = { path = "../grammers-session", version = "0.10.0", default-features = false }
-grammers-tl-types = { path = "../grammers-tl-types", version = "0.10.0", features = [
+grammers-crypto = { path = "../grammers-crypto", version = "0.12.0" }
+grammers-mtsender = { path = "../grammers-mtsender", version = "0.12.0" }
+grammers-session = { path = "../grammers-session", version = "0.12.0", default-features = false }
+grammers-tl-types = { path = "../grammers-tl-types", version = "0.12.0", features = [
     "tl-mtproto",
 ] }
-html5ever = { version = "0.39.0", optional = true }
-jiff = "0.2.35"
-md5 = "0.8.0"
+html5ever = { version = "0.40.1", optional = true }
+jiff = "0.2.40"
+md5 = "0.8.1"
 mime_guess = "2.0.5"
 pin-project-lite = "0.2"
-pulldown-cmark = { version = "0.13.4", default-features = false, optional = true }
-tokio = { version = "1.52.3", default-features = false, features = [
+pulldown-cmark = { version = "0.13.6", default-features = false, optional = true }
+tokio = { version = "1.54.1", default-features = false, features = [
     "rt", "macros"
 ] }
 tracing.workspace = true
@@ -53,11 +52,11 @@ url = { version = "2.5.8", optional = true }
 [dev-dependencies]
 base64 = "0.22.1"
 rpassword = "7.5.4"
-tokio = { version = "1.52.3", default-features = false, features = [
+tokio = { version = "1.54.1", default-features = false, features = [
     "signal", "net", "time", "io-util", "rt-multi-thread",
 ] }
 tracing-subscriber.workspace = true
-toml = "1.1.2"
+toml = "1.2.1"
 sha1 = "0.11.0"
 sha2 = "0.11.0"
 

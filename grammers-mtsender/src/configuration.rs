@@ -10,7 +10,11 @@ use std::num::{NonZeroU32, NonZeroUsize};
 use std::ops::ControlFlow;
 use std::time::Duration;
 
+use grammers_mtproto::transport::{self, Transport};
+
 use crate::errors::{InvocationError, RpcError};
+
+type TransportFactory = dyn Fn() -> Box<dyn Transport + Send> + Send + Sync;
 
 const DEFAULT_LOCALE: &str = "en";
 
@@ -75,6 +79,11 @@ pub struct ConnectionParams {
     ///
     /// When the channel is full, newly received updates are **dropped**.
     pub updates_channel_capacity: NonZeroUsize,
+
+    /// Creates fresh transport framing for each connection and reconnect.
+    /// The default boxes a fresh [`transport::Abridged`] once per connection. An MTProxy URL selects its required
+    /// secret-mixed framing automatically; ordinary TCP, HTTP and SOCKS use this factory.
+    pub transport: Box<TransportFactory>,
 
     /// Receive unsolicited API updates and copies of updates produced by RPCs.
     /// Defaults to true. When false, API calls use invokeWithoutUpdates and
@@ -206,6 +215,7 @@ impl Default for ConnectionParams {
             proxy_url: None,
             retry_policy: Box::new(super::AutoSleep::default()),
             updates_channel_capacity: NonZeroUsize::new(100).unwrap(),
+            transport: Box::new(|| Box::new(transport::Abridged::new())),
             receive_updates: true,
             ack_batch: 1,
             connection_timeout: None,

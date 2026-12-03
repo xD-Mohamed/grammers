@@ -18,10 +18,19 @@
 
 pub mod authentication;
 pub mod coarse_clock;
+pub mod connection;
 mod manual_tl;
 pub mod mtp;
 pub mod transport;
 mod utils;
+
+/// Contiguous buffer with reserved space for protocol headers.
+pub use grammers_crypto::DequeBuffer;
+
+/// Maximum word-aligned serialized request body. An update-suppression wrapper
+/// can take another four bytes; use [`mtp::Encrypted::request_fits`] for that mode.
+pub const MAX_REQUEST_SIZE: usize =
+    manual_tl::MessageContainer::MAXIMUM_SIZE - manual_tl::Message::SIZE_OVERHEAD;
 
 /// The default compression threshold to be used.
 pub const DEFAULT_COMPRESSION_THRESHOLD: Option<usize> = Some(512);

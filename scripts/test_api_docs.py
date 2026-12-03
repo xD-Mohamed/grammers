@@ -57,6 +57,24 @@ class MetadataTests(unittest.TestCase):
         label, _ = enrich.client_availability("iter_something", {}, {}, Path("methods/client/test.html"), Path("."))
         self.assertEqual(label, "Not documented for this high-level method")
 
+    def test_changed_builder_invalidates_its_public_helper(self):
+        label, panel = enrich.client_availability(
+            "kick_participant", {}, {}, Path("methods/client/kick_participant.html"),
+            Path("."), {"grammers-client/src/peer/chats.rs"})
+        self.assertIn("mapping needs review", label)
+        self.assertNotIn("channels.editBanned", panel)
+
+    def test_update_stream_keeps_recovery_permissions_conditional(self):
+        _, operations = enrich.CLIENT_OPERATIONS["stream_updates"]
+        schema = {name: {**METHOD, "name": name} for name in operations}
+        cache = {name: RECORD for name in operations}
+        label, panel = enrich.client_availability(
+            "stream_updates", schema, cache, Path("methods/client/stream_updates.html"), Path("."))
+        self.assertEqual(label, "Depends on update-stream state")
+        self.assertIn("grammers-mtsender/src/updates_receiver.rs", panel)
+        for operation in operations:
+            self.assertIn(f"../raw/{operation}.html", panel)
+
     def test_malformed_and_untrusted_cache_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "cache.json"

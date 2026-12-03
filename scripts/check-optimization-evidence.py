@@ -48,8 +48,8 @@ def source_paths(paths):
 
 
 def check_membership(repo, prefix, tracked, inputs):
-    missing = [str(p.relative_to(repo)) for p in (repo / prefix).rglob('*')
-               if p.is_file() and str(p.relative_to(repo)) not in tracked]
+    missing = [p.relative_to(repo).as_posix() for p in (repo / prefix).rglob('*')
+               if p.is_file() and p.relative_to(repo).as_posix() not in tracked]
     assert not missing, f'evidence missing from index: {missing}'
     assert set(inputs) == source_paths(tracked), 'source manifest membership differs'
     untracked = git_at(repo, 'ls-files', '--others', '--exclude-standard', '-z').decode().split('\0')
@@ -534,8 +534,8 @@ def check_evidence(args):
         # manifest cannot hash itself. Gate/review/publication receipts live
         # outside this tree, so the reviewed index can be committed unchanged.
         excluded = {'artifact-hashes.json'}
-        actual = {str(p.relative_to(root)) for p in final.rglob('*') if p.is_file()
-                  and str(p.relative_to(final)) not in excluded}
+        actual = {p.relative_to(root).as_posix() for p in final.rglob('*') if p.is_file()
+                  and p.relative_to(final).as_posix() not in excluded}
         assert actual == set(artifacts), 'final artifact manifest membership differs'
         print(f'final: {len(inputs)} source and {len(artifacts)} artifact hashes match index')
 
